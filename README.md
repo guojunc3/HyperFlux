@@ -1,5 +1,6 @@
 # Smart NetworkBoost
 
+[![CI](https://github.com/guojunc3/SmartNetworkBoost/actions/workflows/ci.yml/badge.svg)](https://github.com/guojunc3/SmartNetworkBoost/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-HyperOS%20%2F%20Android%208%2B-green.svg)](docs/COMPATIBILITY.md)
 
@@ -60,7 +61,7 @@ bash tools/setup-android-sdk.sh   # 仅首次需要：下载 build-tools r36 + a
 bash build.sh                     # 构建到 dist/ 并运行所有本地测试
 ```
 
-CI 工作流定义位于 [ci/workflows/ci.yml](ci/workflows/ci.yml)；因发布所用 fine-grained PAT 无 `workflow` 权限，尚未放入 `.github/workflows/`。拥有写权限后执行 `cp ci/workflows/ci.yml .github/workflows/ci.yml` 并推送即可启用 GitHub Actions（见 [ci/README.md](ci/README.md)）。
+CI 工作流已启用：[.github/workflows/ci.yml](.github/workflows/ci.yml)（构建 + 全量本地测试 + 上传产物）；其副本保存在 [ci/workflows/ci.yml](ci/workflows/ci.yml)。
 
 也可通过 `ANDROID_SDK_ROOT` / `ANDROID_HOME` 指向已有 Android SDK。调试签名密钥在构建时生成于被忽略的 `app/build/`，不会进入版本库。
 

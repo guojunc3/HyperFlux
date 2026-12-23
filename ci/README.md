@@ -1,8 +1,8 @@
 # 启用 GitHub Actions CI
 
-当前仓库的 CI 定义保存在 `ci/workflows/ci.yml`，尚未放入 `.github/workflows/`：发布时使用的 fine-grained PAT 缺少 `workflow` 权限，GitHub 拒绝了包含 `.github/workflows/ci.yml` 的推送。
+CI 已启用，定义为 `.github/workflows/ci.yml`，本目录保留一份相同副本便于离线查阅或重新部署。
 
-启用方式（使用具备 workflow 权限的账号/SSH key 或 classic PAT `repo` + `workflow` scope）：
+如需重新部署工作流（例如改用 classic PAT `repo` + `workflow` scope，或 write deploy key）：
 
 ```sh
 mkdir -p .github/workflows
