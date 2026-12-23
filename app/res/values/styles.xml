@@ -1,33 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SmartNetworkBoost" parent="android:Theme.DeviceDefault.DayNight">
+    <style name="Theme.HyperFlux" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
-        <item name="android:windowBackground">@color/snb_bg</item>
-        <item name="android:statusBarColor">@color/snb_bg</item>
-        <item name="android:navigationBarColor">@color/snb_bg</item>
-        <item name="android:colorAccent">@color/snb_accent</item>
-        <item name="android:colorPrimary">@color/snb_accent</item>
-        <item name="android:textColorPrimary">@color/snb_text_primary</item>
-        <item name="android:textColorSecondary">@color/snb_text_secondary</item>
+        <item name="android:windowBackground">@color/hf_bg</item>
+        <item name="android:statusBarColor">@color/hf_bg</item>
+        <item name="android:navigationBarColor">@color/hf_bg</item>
+        <item name="android:colorAccent">@color/hf_accent</item>
+        <item name="android:colorPrimary">@color/hf_accent</item>
+        <item name="android:textColorPrimary">@color/hf_text_primary</item>
+        <item name="android:textColorSecondary">@color/hf_text_secondary</item>
     </style>
 
-    <style name="Theme.SmartNetworkBoost.Light" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+    <style name="Theme.HyperFlux.Light" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">@color/snb_bg</item>
-        <item name="android:statusBarColor">@color/snb_bg</item>
-        <item name="android:navigationBarColor">@color/snb_bg</item>
+        <item name="android:windowBackground">@color/hf_bg</item>
+        <item name="android:statusBarColor">@color/hf_bg</item>
+        <item name="android:navigationBarColor">@color/hf_bg</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">@color/snb_accent</item>
-        <item name="android:colorPrimary">@color/snb_accent</item>
+        <item name="android:colorAccent">@color/hf_accent</item>
+        <item name="android:colorPrimary">@color/hf_accent</item>
     </style>
 
-    <style name="Theme.SmartNetworkBoost.Dark" parent="android:Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.HyperFlux.Dark" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">@color/snb_bg</item>
-        <item name="android:statusBarColor">@color/snb_bg</item>
-        <item name="android:navigationBarColor">@color/snb_bg</item>
-        <item name="android:colorAccent">@color/snb_accent</item>
-        <item name="android:colorPrimary">@color/snb_accent</item>
+        <item name="android:windowBackground">@color/hf_bg</item>
+        <item name="android:statusBarColor">@color/hf_bg</item>
+        <item name="android:navigationBarColor">@color/hf_bg</item>
+        <item name="android:colorAccent">@color/hf_accent</item>
+        <item name="android:colorPrimary">@color/hf_accent</item>
     </style>
 </resources>

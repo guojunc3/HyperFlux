@@ -1,10 +1,10 @@
-package io.github.smartnetworkboost.core;
+package io.github.hyperflux.core;
 
-import io.github.smartnetworkboost.core.StateMachine.Event;
-import io.github.smartnetworkboost.core.StateMachine.State;
-import io.github.smartnetworkboost.core.StateMachine.Transition;
-import io.github.smartnetworkboost.core.RuleEngine.Decision;
-import io.github.smartnetworkboost.core.RuleEngine.Sample;
+import io.github.hyperflux.core.StateMachine.Event;
+import io.github.hyperflux.core.StateMachine.State;
+import io.github.hyperflux.core.StateMachine.Transition;
+import io.github.hyperflux.core.RuleEngine.Decision;
+import io.github.hyperflux.core.RuleEngine.Sample;
 import org.json.JSONObject;
 
 import java.util.Collections;

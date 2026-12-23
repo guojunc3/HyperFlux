@@ -29,7 +29,7 @@ v1.0.1 Hook 配置三态分类：`wifiPackages` / `dataPackages` 缺失时按旧
 
 配置损坏时自动回退到 `config_json_last_good`；支持恢复默认、导出/导入 JSON。
 
-## 2. 可选 Root 扩展 `/data/adb/smartnetworkboost/config.ini`
+## 2. 可选 Root 扩展 `/data/adb/hyperflux/config.ini`
 
 主 APK 在用户显式启用 Root 扩展时按 `Config.toRootIni()` 增量写入以下格式（不会覆盖用户已有其他段落）：
 
@@ -56,4 +56,4 @@ sample_interval_ms=1000
 
 - `enabled=1` 才允许 `apply` 执行 Settings 写入；`boot_apply=1` 才允许开机执行一次 `apply`。
 - `reload_mode=observer`（默认）依赖系统 ContentObserver；`restart` 才会强制停止 NetworkBoost/SLA 进程。
-- 所有 Settings 写入按 key 首次写入前精确备份至 `/data/adb/smartnetworkboost/backup/`，并写 `/data/adb/smartnetworkboost/journal.txt`；不修改全局路由。
+- 所有 Settings 写入按 key 首次写入前精确备份至 `/data/adb/hyperflux/backup/`，并写 `/data/adb/hyperflux/journal.txt`；不修改全局路由。

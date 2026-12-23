@@ -2,7 +2,7 @@
 
 ## Scope
 
-Smart NetworkBoost is a system-level network acceleration manager for HyperOS.
+HyperFlux is a system-level network acceleration manager for HyperOS.
 Security-relevant areas include the embedded LSPosed hooks and the optional root
 extension.
 

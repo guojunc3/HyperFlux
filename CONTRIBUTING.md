@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Smart NetworkBoost.
+Thanks for helping improve HyperFlux.
 
 ## Ground rules
 
@@ -34,4 +34,4 @@ Tests must pass before opening a pull request:
 ## Reporting device issues
 
 Use the bug report template and include: device, HyperOS build fingerprint, LSPosed
-version, `smartnetworkboost_hook_state`, `snb-root probe` output and state transition log.
+version, `hyperflux_hook_state`, `hf-root probe` output and state transition log.

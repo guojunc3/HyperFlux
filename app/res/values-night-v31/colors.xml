@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+ Material You dynamic palette, dark mode -->
-    <color name="snb_accent">@android:color/system_accent1_200</color>
-    <color name="snb_accent_soft">@android:color/system_accent1_900</color>
-    <color name="snb_accent_text">@android:color/system_accent1_900</color>
-    <color name="snb_bg">@android:color/system_neutral1_900</color>
-    <color name="snb_surface">@android:color/system_neutral1_800</color>
-    <color name="snb_surface_alt">@android:color/system_neutral1_700</color>
-    <color name="snb_text_primary">@android:color/system_neutral1_50</color>
-    <color name="snb_text_secondary">@android:color/system_neutral1_300</color>
+    <color name="hf_accent">@android:color/system_accent1_200</color>
+    <color name="hf_accent_soft">@android:color/system_accent1_900</color>
+    <color name="hf_accent_text">@android:color/system_accent1_900</color>
+    <color name="hf_bg">@android:color/system_neutral1_900</color>
+    <color name="hf_surface">@android:color/system_neutral1_800</color>
+    <color name="hf_surface_alt">@android:color/system_neutral1_700</color>
+    <color name="hf_text_primary">@android:color/system_neutral1_50</color>
+    <color name="hf_text_secondary">@android:color/system_neutral1_300</color>
 </resources>

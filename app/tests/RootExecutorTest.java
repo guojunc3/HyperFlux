@@ -1,4 +1,4 @@
-package io.github.smartnetworkboost.util;
+package io.github.hyperflux.util;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +15,7 @@ public final class RootExecutorTest {
     }
 
     public static void main(String[] args) throws Exception {
-        File dir = Files.createTempDirectory("snb-root-test").toFile();
+        File dir = Files.createTempDirectory("hf-root-test").toFile();
         File su = new File(dir, "su");
         String script = "#!/bin/sh\n"
                 + "case \"$2\" in\n"
@@ -28,11 +28,11 @@ public final class RootExecutorTest {
         Files.write(su.toPath(), script.getBytes(StandardCharsets.UTF_8));
         ok(su.setExecutable(true), "fake su executable");
 
-        System.setProperty("snb.su.path", new File(dir, "nonexistent-su").getAbsolutePath());
+        System.setProperty("hf.su.path", new File(dir, "nonexistent-su").getAbsolutePath());
         RootExecutor.Result missing = RootExecutor.execute("echo hi", 1000);
         ok(!missing.ok && missing.error == RootExecutor.ErrorType.SU_MISSING, "su missing");
 
-        System.setProperty("snb.su.path", su.getAbsolutePath());
+        System.setProperty("hf.su.path", su.getAbsolutePath());
         RootExecutor.Result denied = RootExecutor.execute("DENIED", 1000);
         ok(!denied.ok && denied.error == RootExecutor.ErrorType.SU_DENIED, "su denied");
 

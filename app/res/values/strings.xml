@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Smart NetworkBoost</string>
-    <string name="xposed_description">按需向 HyperOS 原生多链路白名单加入指定第三方应用，默认不干预系统网络</string>
-    <string name="tile_label">智能网络加速</string>
+    <string name="app_name">HyperFlux（流擎）</string>
+    <string name="xposed_description">HyperFlux（流擎）：按需向 HyperOS 原生多链路白名单加入指定第三方应用，默认不干预系统网络</string>
+    <string name="tile_label">HyperFlux 流擎</string>
     <string-array name="xposed_scope">
         <item>com.android.settings</item>
         <item>com.xiaomi.NetworkBoost</item>

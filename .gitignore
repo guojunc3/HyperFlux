@@ -1,8 +1,8 @@
 # Build outputs and release binaries (published via GitHub Releases)
 /dist/
 /app/build/
-/app/SmartNetworkBoost.apk
-/app/SmartNetworkBoost.apk.idsig
+/app/HyperFlux.apk
+/app/HyperFlux.apk.idsig
 *.apk
 *.zip
 *.idsig

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.smartnetworkboost"
+    package="io.github.hyperflux"
     android:versionCode="2"
     android:versionName="1.0.1">
 
@@ -15,10 +15,10 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
     <application
-        android:name=".SmartApp"
+        android:name=".HyperFluxApp"
         android:label="@string/app_name"
-        android:icon="@drawable/ic_stat_boost"
-        android:theme="@style/Theme.SmartNetworkBoost"
+        android:icon="@drawable/ic_stat_flux"
+        android:theme="@style/Theme.HyperFlux"
         android:allowBackup="false"
         android:usesCleartextTraffic="false">
 
@@ -77,7 +77,7 @@
 
         <provider
             android:name=".data.ConfigProvider"
-            android:authorities="io.github.smartnetworkboost.config"
+            android:authorities="io.github.hyperflux.config"
             android:exported="true"
             android:readPermission="android.permission.WRITE_SECURE_SETTINGS"
             android:grantUriPermissions="false" />

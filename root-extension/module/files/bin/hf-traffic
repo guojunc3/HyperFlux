@@ -1,0 +1,202 @@
+#!/system/bin/sh
+# HyperFlux - privileged traffic sampling helper (one-shot or repeated).
+# POSIX sh / mksh / toybox compatible. Read-only except a short-lived netstats cache.
+
+HF_ROOT=${HF_ROOT_OVERRIDE:-/data/adb/hyperflux}
+HF_CONF="$HF_ROOT/config.ini"
+HF_NET_DIR=${HF_NET_DIR_OVERRIDE:-/sys/class/net}
+HF_UID_STAT=${HF_UID_STAT_OVERRIDE:-/proc/uid_stat}
+
+cfg_get() {
+    [ -f "$HF_CONF" ] || { [ -n "$3" ] && printf '%s\n' "$3"; return 0; }
+    awk -F= -v sec="$1" -v key="$2" -v def="$3" '
+        /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+        /^[[:space:]]*\[/ {
+            gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", $1)
+            cur=$1; next
+        }
+        cur==sec {
+            k=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+            v=substr($0, index($0, "=")+1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+            if (k==key) { print v; found=1; exit }
+        }
+        END { if (!found && def != "") print def }
+    ' "$HF_CONF"
+}
+
+clean_list() {
+    tr ',;| \t\r\n' '\n\n\n\n\n\n\n' | awk 'NF && !seen[$0]++'
+}
+
+pkg_to_uid() {
+    p="$1"
+    [ -n "$p" ] || return 0
+    cmd package list packages -U "$p" 2>/dev/null | head -n 1 | sed -n 's/.*uid:\([0-9][0-9]*\).*/\1/p'
+}
+
+iface_list() {
+    for name in wlan0 wlan1 tun0; do
+        printf '%s\n' "$name"
+    done
+    for p in "$HF_NET_DIR"/rmnet_data*; do
+        [ -d "$p" ] || continue
+        printf '%s\n' "${p##*/}"
+    done
+}
+
+uid_list() {
+    printf '%s\n%s\n%s\n' \
+        "$(cfg_get double_wifi packages '')" \
+        "$(cfg_get double_data packages '')" \
+        "$(cfg_get sla cloud_whitelist '')" | clean_list | while IFS= read -r item; do
+        case "$item" in
+            [0-9]*) printf '%s\n' "$item" ;;
+            *) pkg_to_uid "$item" ;;
+        esac
+    done | awk 'NF && !seen[$0]++'
+}
+
+read_counter() {
+    f="$1"
+    [ -r "$f" ] || { printf 'NA\n'; return 0; }
+    v=$(cat "$f" 2>/dev/null)
+    [ -n "$v" ] && printf '%s\n' "$v" || printf 'NA\n'
+}
+
+sample_iface() {
+    ts="$1"; prev="$2"; name="$3"
+    rx=$(read_counter "$HF_NET_DIR/$name/statistics/rx_bytes")
+    tx=$(read_counter "$HF_NET_DIR/$name/statistics/tx_bytes")
+    src=missing
+    [ "$rx" != "NA" ] || [ "$tx" != "NA" ] && src=partial
+    [ "$rx" != "NA" ] && [ "$tx" != "NA" ] && src=sysfs
+    prx=$(printf '%s\n' "$prev" | awk -v n="$name" '$1==n {print $2; exit}')
+    ptx=$(printf '%s\n' "$prev" | awk -v n="$name" '$1==n {print $3; exit}')
+    [ -n "$prx" ] || prx=NA
+    [ -n "$ptx" ] || ptx=NA
+    drx=NA; dtx=NA
+    [ "$rx" != "NA" ] && [ "$prx" != "NA" ] && drx=$((rx - prx))
+    [ "$tx" != "NA" ] && [ "$ptx" != "NA" ] && dtx=$((tx - ptx))
+    printf 'timestamp=%s iface=%s rx_bytes=%s tx_bytes=%s delta_rx_bytes=%s delta_tx_bytes=%s source=%s\n' \
+        "$ts" "$name" "$rx" "$tx" "$drx" "$dtx" "$src"
+}
+
+parse_netstats() {
+    ts="$1"; uid="$2"
+    if [ -z "$netstats_file" ] || [ ! -s "$netstats_file" ]; then
+        printf 'timestamp=%s uid=%s tcp_rcv_bytes=NA tcp_snd_bytes=NA source=unavailable\n' "$ts" "$uid"
+        return 0
+    fi
+    awk -v ts="$ts" -v uid="$uid" '
+        function emit(rx, tx, src) {
+            printf "timestamp=%s uid=%s tcp_rcv_bytes=%s tcp_snd_bytes=%s source=%s\n", ts, uid, rx, tx, src
+            done=1
+            exit
+        }
+        {
+            line=$0
+            if (line ~ ("(^|[^0-9])uid=" uid "([^0-9]|$)") || line ~ ("(^|[^0-9])UID " uid "([^0-9]|$)")) {
+                inblock=1; next
+            }
+            if (inblock && (line ~ /(^|[^0-9])uid=[0-9]/ || line ~ /(^|[^0-9])UID [0-9]/)) {
+                emit("NA", "NA", "netstats_unparsed")
+            }
+            if (inblock) {
+                r=""; t=""
+                if (match(line, /rx_bytes=[0-9]+/)) r=substr(line, RSTART+9, RLENGTH-9)
+                if (match(line, /tx_bytes=[0-9]+/)) t=substr(line, RSTART+9, RLENGTH-9)
+                if (r=="" && match(line, /rb=[0-9]+/)) r=substr(line, RSTART+3, RLENGTH-3)
+                if (t=="" && match(line, /tb=[0-9]+/)) t=substr(line, RSTART+3, RLENGTH-3)
+                if (r!="" || t!="") {
+                    if (r=="") r="NA"
+                    if (t=="") t="NA"
+                    emit(r, t, "netstats")
+                }
+                if (match(line, /[0-9]+[ \t]+[0-9]+[ \t]+[0-9]+/)) {
+                    seg=substr(line, RSTART, RLENGTH)
+                    n=split(seg, a, /[ \t]+/)
+                    if (n>=3 && (a[2]+0) > 0) emit(a[2], a[3], "netstats")
+                }
+            }
+        }
+        END {
+            if (!done) {
+                if (inblock) emit("NA", "NA", "netstats_unparsed")
+                else printf "timestamp=%s uid=%s tcp_rcv_bytes=NA tcp_snd_bytes=NA source=unavailable\n", ts, uid
+            }
+        }
+    ' "$netstats_file"
+}
+
+sample_uid() {
+    ts="$1"; uid="$2"
+    rcf="$HF_UID_STAT/$uid/tcp_rcv"
+    scf="$HF_UID_STAT/$uid/tcp_snd"
+    if [ -r "$rcf" ] || [ -r "$scf" ]; then
+        rcv=$(read_counter "$rcf")
+        snd=$(read_counter "$scf")
+        src=uid_stat
+        [ "$rcv" != "NA" ] && [ "$snd" != "NA" ] || src=uid_stat_partial
+        printf 'timestamp=%s uid=%s tcp_rcv_bytes=%s tcp_snd_bytes=%s source=%s\n' \
+            "$ts" "$uid" "$rcv" "$snd" "$src"
+    else
+        parse_netstats "$ts" "$uid"
+    fi
+}
+
+# Parse interval/count: default from [traffic] sample_interval_ms, count=1.
+interval=1
+count=1
+case "${1:-}" in
+    ''|*[!0-9]*)
+        ms=$(cfg_get traffic sample_interval_ms 1000)
+        case "$ms" in ''|*[!0-9]*) ms=1000 ;; esac
+        interval=$(( (ms + 999) / 1000 ))
+        [ "$interval" -lt 1 ] && interval=1
+        count=1
+        ;;
+    *)
+        interval=$1
+        [ "$interval" -lt 1 ] && interval=1
+        if [ -n "${2:-}" ]; then
+            case "$2" in ''|*[!0-9]*) count=1 ;; *) count=$2 ;; esac
+        fi
+        ;;
+esac
+
+netstats_file=""
+if command -v dumpsys >/dev/null 2>&1; then
+    mkdir -p "$HF_ROOT" 2>/dev/null
+    netstats_file="$HF_ROOT/.netstats.tmp"
+    dumpsys netstats 2>/dev/null > "$netstats_file" || : > "$netstats_file"
+fi
+
+ifaces=$(iface_list)
+uids=$(uid_list)
+prev=""
+i=1
+while [ "$i" -le "$count" ]; do
+    ts=$(date '+%Y-%m-%d %H:%M:%S')
+    newprev=""
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        sample_iface "$ts" "$prev" "$name"
+        rx=$(read_counter "$HF_NET_DIR/$name/statistics/rx_bytes")
+        tx=$(read_counter "$HF_NET_DIR/$name/statistics/tx_bytes")
+        newprev=$(printf '%s\n%s %s %s\n' "$newprev" "$name" "$rx" "$tx")
+    done <<EOF
+$ifaces
+EOF
+    prev=$(printf '%s\n' "$newprev" | awk 'NF && !seen[$1]++')
+    while IFS= read -r uid; do
+        [ -n "$uid" ] || continue
+        sample_uid "$ts" "$uid"
+    done <<EOF
+$uids
+EOF
+    [ "$i" -lt "$count" ] && sleep "$interval"
+    i=$((i + 1))
+done
+
+rm -f "$netstats_file"

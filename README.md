@@ -1,10 +1,10 @@
-# Smart NetworkBoost v1.0.1
+# HyperFlux（流擎）v1.0.1
 
-[![CI](https://github.com/guojunc3/SmartNetworkBoost/actions/workflows/ci.yml/badge.svg)](https://github.com/guojunc3/SmartNetworkBoost/actions/workflows/ci.yml)
+[![CI](https://github.com/guojunc3/HyperFlux/actions/workflows/ci.yml/badge.svg)](https://github.com/guojunc3/HyperFlux/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-HyperOS%20%2F%20Android%208%2B-green.svg)](docs/COMPATIBILITY.md)
 
-面向 **Redmi K90 Pro Max / HyperOS 中国版** 的全局智能多链路网络加速管理器。单一主 APK 提供界面、后台流量监测、智能规则引擎、通知与 Quick Settings 磁贴；LSPosed 模块入口内嵌于同一 APK；Root 扩展为可选 Magisk / KernelSU 模块。
+**HyperFlux（流擎）** 是面向 **Redmi K90 Pro Max / HyperOS 中国版** 的全局智能多链路网络加速管理器（全新安装，不兼容旧版应用与模块）。单一主 APK 提供界面、后台流量监测、智能规则引擎、通知与 Quick Settings 磁贴；LSPosed 模块入口内嵌于同一 APK；Root 扩展为可选 Magisk / KernelSU 模块。
 
 > **真实性声明**：本项目在**无目标真机 / ADB / 模拟器**的环境构建，已完成源码级构建、纯 Java 单元测试、APK 结构校验和 Root 扩展模拟环境测试；**真机与模拟器视觉/功能验收、P2–P6 尚未执行**，且未实现单 TCP 连接聚合。资格开放、Hook 命中、SLA 服务运行均不等于物理链路并发。详见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
@@ -29,22 +29,33 @@
 
 ## 下载与安装
 
-从 [Releases](https://github.com/guojunc3/SmartNetworkBoost/releases) 获取：
+从 [Releases](https://github.com/guojunc3/HyperFlux/releases) 获取：
 
 | 产物 | 说明 |
 |---|---|
-| `SmartNetworkBoost.apk` | 主 APK（内嵌 LSPosed 模块，v2/v3 签名，Android 8.0+ / API 26+） |
-| `smartnetworkboost-root.zip` | 可选 Magisk / KernelSU 扩展（默认关闭，无路由改动） |
+| `HyperFlux.apk` | 主 APK（内嵌 LSPosed 模块，v2/v3 签名，Android 8.0+ / API 26+） |
+| `hyperflux-root.zip` | 可选 Magisk / KernelSU 扩展（默认关闭，无路由改动） |
 
 1. 安装主 APK，授予通知权限；首次打开处于 `OFF`，不会改动任何系统设置。
 2. 开启主页「智能监测」，在「应用管理」勾选目标下载 App 的双 Wi-Fi / 双数据资格。
 3. 按需在 LSPosed 中启用模块并勾选作用域（见 [docs/LSPOSED.md](docs/LSPOSED.md)）。
 4. 可选：安装 Root 扩展并按 [root-extension/README.md](root-extension/README.md) 配置。
 
+### 全新安装与旧版清理（不兼容旧版）
+
+HyperFlux 采用全新应用身份（`io.github.hyperflux`、LSPosed 入口 `io.github.hyperflux.xposed.ModuleHook`、Root 模块 `hyperflux_root`），不覆盖安装旧版、不迁移旧配置与历史数据。若设备曾安装旧版 Smart NetworkBoost：
+
+1. 先按旧版恢复指南执行 `/data/adb/modules/smartnetworkboost_root/files/bin/snb-root uninstall`（如装过旧 Root 扩展）。
+2. 在 Magisk / KernelSU 中移除旧模块 `smartnetworkboost_root`，并删除残留目录 `/data/adb/smartnetworkboost` 与 `/data/adb/modules/smartnetworkboost_root`。
+3. 在 LSPosed 中停用旧模块，卸载旧版 APK 并清除其应用数据。
+4. 再按上述步骤全新安装 HyperFlux。
+
+卸载 HyperFlux：关闭智能监测与手动加速 → 卸载主 APK → 在 LSPosed 中停用模块；如装过 Root 扩展，先执行 `hf-root uninstall` 再移除 `hyperflux_root`。详见 [docs/RECOVERY.md](docs/RECOVERY.md)。
+
 ## 仓库结构
 
 ```
-SmartNetworkBoost/
+HyperFlux/
 ├── build.sh                  # 一键构建 APK + Root ZIP 并执行全部测试
 ├── app/                      # 主 APK 源码、资源、清单与离线构建/测试工具链
 │   ├── AndroidManifest.xml

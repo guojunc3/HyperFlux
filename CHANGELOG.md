@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [1.0.1] - 2026-12-23
 
+### Changed
+- **品牌更名**：项目正式更名为 **HyperFlux（流擎）**，全新安装身份（`io.github.hyperflux`、
+  `hyperflux_root`、`/data/adb/hyperflux`、`hf-root` / `hf-traffic`、图标与界面/文档/测试全部统一），
+  不兼容旧版且不迁移旧数据；未改动任何 HyperOS 原生 SLA / NetworkBoost 系统标识符。
+
 ### Fixed
 - **P0-1 后台服务**：`MonitorService` 从 `dataSync` 切换为 `specialUse` FGS 并声明
   `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`，`BootReceiver` 校验启动来源与权限，系统终止后
@@ -44,7 +49,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 ## [1.0.0] - 2026-12-23
 
 ### Added
-- Main APK (`io.github.smartnetworkboost`): configuration UI, smart monitoring,
+- Main APK (`io.github.hyperflux`): configuration UI, smart monitoring,
   notification prompts, Quick Settings tile, per-app management, diagnostics,
   adaptive threshold recommendation and user-initiated speed test.
 - Embedded LSPosed module: conservative, explicit-package-only whitelist injection

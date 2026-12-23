@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem with Smart NetworkBoost
+description: Report a reproducible problem with HyperFlux
 labels: ["bug"]
 body:
   - type: input
@@ -12,7 +12,7 @@ body:
   - type: input
     id: app_version
     attributes:
-      label: Smart NetworkBoost version
+      label: HyperFlux version
       placeholder: "1.0.0"
     validations:
       required: true
@@ -28,6 +28,6 @@ body:
     attributes:
       label: Diagnostics (redacted)
       description: >-
-        Include smartnetworkboost_hook_state, state transition log and
-        `snb-root probe` output if relevant. Remove personal data.
+        Include hyperflux_hook_state, state transition log and
+        `hf-root probe` output if relevant. Remove personal data.
       render: text

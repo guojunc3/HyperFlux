@@ -15,7 +15,7 @@
 
 ## 2. 主题系统
 
-- 基础样式：`Theme.SmartNetworkBoost`（parent=`android:Theme.DeviceDefault.DayNight`，`windowNoTitle=true`、`windowActionBar=false`），位于 `app/res/values/styles.xml` 与 `app/res/values-v31/styles.xml`。
+- 基础样式：`Theme.HyperFlux`（parent=`android:Theme.DeviceDefault.DayNight`，`windowNoTitle=true`、`windowActionBar=false`），位于 `app/res/values/styles.xml` 与 `app/res/values-v31/styles.xml`。
 - 四态主题（MainActivity 右上角主题按钮循环切换，持久化到 SharedPreferences）：
   1. 跟随系统（SYSTEM）；
   2. 浅色（LIGHT）；
@@ -23,15 +23,15 @@
   4. 动态配色（DYNAMIC，API 31+；API < 31 自动降级为三态）。
 - 动态配色通过 `values-v31/colors.xml` 与 `values-night-v31/colors.xml` 绑定 `@android:color/system_accent1_*`、`system_neutral1_*`；静态回退色在 `values/colors.xml`、`values-night/colors.xml`。
 - 显式浅/深色通过 `attachBaseContext()` 的 `createConfigurationContext()` 强制 `uiMode`，**不重建后台服务、不改变任何业务状态**。
-- 统一语义色：`snb_accent`、`snb_accent_soft`、`snb_bg`、`snb_surface`、`snb_surface_alt`、`snb_border`、`snb_text_primary`、`snb_text_secondary`、`snb_ok`、`snb_warn`、`snb_error`、`snb_neutral`。
+- 统一语义色：`hf_accent`、`hf_accent_soft`、`hf_bg`、`hf_surface`、`hf_surface_alt`、`hf_border`、`hf_text_primary`、`hf_text_secondary`、`hf_ok`、`hf_warn`、`hf_error`、`hf_neutral`。
 
-## 3. 视觉组件（`app/src/io/github/smartnetworkboost/ui/Ui.java`）
+## 3. 视觉组件（`app/src/io/github/hyperflux/ui/Ui.java`）
 
 - 减少无意义卡片与边框，主状态区使用单一 Hero 区；卡片 `bg_card.xml`、胶囊 `bg_pill.xml` / `bg_pill_inactive.xml` / `bg_chip.xml`、输入 `bg_field.xml`、Hero `bg_hero.xml`。
 - 统一图标系统：`app/res/drawable/ic_*.xml` 共 22 个矢量图标（首页/智能/应用/统计/诊断/设置/刷新/Wi-Fi/蜂窝/上下行/勾/警告/错误/主题/闪电），**不使用 Emoji 充当功能图标**。
 - 统一间距 `Ui.dp()`、文字层级 `title/subtitle/section`，开关行 `switchRow`、操作按钮 `actionButton`、状态徽标 `chip`、速度格式化 `speed/bytes/durationMs`。
 
-## 4. 六个页面（`app/src/io/github/smartnetworkboost/ui/MainActivity.java`）
+## 4. 六个页面（`app/src/io/github/hyperflux/ui/MainActivity.java`）
 
 | 页面 | 方法 | 数据来源 |
 |---|---|---|
@@ -49,11 +49,13 @@
 
 本环境 `adb devices -l` 为空，且未安装 Android 模拟器（无 `emulator` 二进制），因此**尚未获得六个页面、浅色/深色/动态配色的真实运行截图**，HyperOS 真机视觉适配未完成。
 
+`docs/screenshots/` 下的 15 张图片为 **HyperFlux 品牌 UI 布局预览**（6 页浅色、6 页深色、3 页动态配色，图内标注"UI 布局预览（非真机截图）"），仅用于展示重设计后的信息层级与主题，不能作为真机运行或视觉适配验收证据。
+
 在连接 K90PM 或可靠模拟器后，可用以下命令采集：
 
 ```sh
-adb install -r dist/SmartNetworkBoost.apk
-adb shell am start -n io.github.smartnetworkboost/.ui.MainActivity
+adb install -r dist/HyperFlux.apk
+adb shell am start -n io.github.hyperflux/.ui.MainActivity
 # 依次点击 6 个底部/顶部分段导航，切换主题按钮；采集：
 adb exec-out screencap -p > docs/screenshots/home_light.png
 adb exec-out screencap -p > docs/screenshots/home_dark.png

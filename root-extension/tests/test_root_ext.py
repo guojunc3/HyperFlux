@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fake Android shell harness for Smart NetworkBoost Root Extension.
+"""Fake Android shell harness for HyperFlux Root Extension.
 
 Mocks Android CLI tools (settings/cmd/getprop/service/sysctl/id/pm/am/dumpsys)
 and /sys/class/net + /proc/uid_stat so the POSIX shell scripts can be verified
@@ -130,13 +130,13 @@ def parse_lines(text):
 
 
 def main():
-    tmp = tempfile.mkdtemp(prefix='snb-root-test-')
+    tmp = tempfile.mkdtemp(prefix='hf-root-test-')
     try:
         mockbin = os.path.join(tmp, 'bin')
-        snbroot = os.path.join(tmp, 'snbroot')
+        hfroot = os.path.join(tmp, 'hfroot')
         netdir = os.path.join(tmp, 'sys-class-net')
         uidstat = os.path.join(tmp, 'proc-uid-stat')
-        for d in (mockbin, snbroot, netdir, uidstat):
+        for d in (mockbin, hfroot, netdir, uidstat):
             os.makedirs(d)
 
         state = os.path.join(tmp, 'state.json')
@@ -181,17 +181,17 @@ def main():
         env['MOCK_STATE'] = state
         env['MOCK_PROPS'] = props
         env['MOCK_AM_LOG'] = amlog
-        env['SNB_ROOT_OVERRIDE'] = snbroot
-        env['SNB_MODDIR_OVERRIDE'] = MOD
-        env['SNB_NET_DIR_OVERRIDE'] = netdir
-        env['SNB_UID_STAT_OVERRIDE'] = uidstat
-        cfg = os.path.join(snbroot, 'config.ini')
+        env['HF_ROOT_OVERRIDE'] = hfroot
+        env['HF_MODDIR_OVERRIDE'] = MOD
+        env['HF_NET_DIR_OVERRIDE'] = netdir
+        env['HF_UID_STAT_OVERRIDE'] = uidstat
+        cfg = os.path.join(hfroot, 'config.ini')
         write_file(cfg, CONFIG)
         # Simulate a file owned by the main APK in the shared directory
-        write_file(os.path.join(snbroot, 'apk_state.dat'), 'keep\n')
+        write_file(os.path.join(hfroot, 'apk_state.dat'), 'keep\n')
 
         def run(script, *args, extra_env=None):
-            path = os.path.join(BIN, script) if script.startswith('snb-') else os.path.join(MOD, script)
+            path = os.path.join(BIN, script) if script.startswith('hf-') else os.path.join(MOD, script)
             e = env.copy()
             if extra_env:
                 e.update(extra_env)
@@ -204,19 +204,19 @@ def main():
         # 0. POSIX syntax check on all shipped scripts
         for f in ['customize.sh', 'post-fs-data.sh', 'service.sh',
                   'META-INF/com/google/android/update-binary',
-                  'files/bin/snb-root', 'files/bin/snb-traffic']:
+                  'files/bin/hf-root', 'files/bin/hf-traffic']:
             p = os.path.join(MOD, f)
             assert subprocess.run(['sh', '-n', p], capture_output=True).returncode == 0, f
         print('PASS: sh -n on all scripts')
 
         # 1. help / unknown command
-        assert run('snb-root', 'help').returncode == 0
-        assert run('snb-root', 'bogus').returncode == 1
+        assert run('hf-root', 'help').returncode == 0
+        assert run('hf-root', 'bogus').returncode == 1
         print('PASS: help and unknown command')
 
         # 2. status is read-only before apply
         before = settings()
-        r = run('snb-root', 'status')
+        r = run('hf-root', 'status')
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'applied: no' in r.stdout and 'backups: 0' in r.stdout
         assert 'global_routing_modified: 0' in r.stdout and 'watchdog_running: 0' in r.stdout
@@ -224,7 +224,7 @@ def main():
         print('PASS: status before apply is read-only')
 
         # 3. initial apply merges configured packages ONLY, never removes existing entries
-        r = run('snb-root', 'apply')
+        r = run('hf-root', 'apply')
         assert r.returncode == 0, r.stdout + r.stderr
         d = settings()
         assert d['secure/cloud_double_wifi_uidlist_v2'] == '1000,1001,10234,10022', d['secure/cloud_double_wifi_uidlist_v2']
@@ -236,9 +236,9 @@ def main():
             if k.startswith('global/'):
                 assert d[k] == v, k
         assert d['secure/cloud_double_wifi_enable'] == '1'
-        journal = os.path.join(snbroot, 'journal.txt')
+        journal = os.path.join(hfroot, 'journal.txt')
         assert os.path.isfile(journal) and 'system|cloud_sla_whitelist|' in open(journal).read()
-        backups = os.path.join(snbroot, 'backup')
+        backups = os.path.join(hfroot, 'backup')
         for k, v in INITIAL.items():
             if k.startswith('global/') or k == 'secure/cloud_double_wifi_enable':
                 continue
@@ -249,7 +249,7 @@ def main():
 
         # 4. status stays read-only after apply
         applied_state = settings()
-        r = run('snb-root', 'status')
+        r = run('hf-root', 'status')
         assert 'applied: yes' in r.stdout and 'journal_entries: 5' in r.stdout, r.stdout
         assert settings() == applied_state
         print('PASS: status after apply is read-only')
@@ -259,7 +259,7 @@ def main():
         for k in ['secure/cloud_double_wifi_uidlist_v2', 'system/cloud_sla_whitelist']:
             d[k] = INITIAL[k]
         json.dump(d, open(state, 'w'))
-        assert run('snb-root', 'apply').returncode == 0
+        assert run('hf-root', 'apply').returncode == 0
         d = settings()
         assert '10234' in d['secure/cloud_double_wifi_uidlist_v2']
         assert 'com.example.downloader' in d['system/cloud_sla_whitelist']
@@ -268,33 +268,33 @@ def main():
         print('PASS: cloud overwrite guard restores target app on explicit apply')
 
         # 6. exact restore + journal deletion
-        r = run('snb-root', 'restore')
+        r = run('hf-root', 'restore')
         assert r.returncode == 0, r.stdout + r.stderr
         assert settings() == INITIAL, settings()
         assert not os.path.exists(journal)
         assert not os.path.exists(backups)
         assert os.path.isfile(cfg)
-        assert os.path.isfile(os.path.join(snbroot, 'apk_state.dat'))
+        assert os.path.isfile(os.path.join(hfroot, 'apk_state.dat'))
         print('PASS: restore reverses exact originals and deletes journal')
 
         # 7. uninstall restores, removes own config/backup, leaves APK state intact
-        assert run('snb-root', 'apply').returncode == 0
-        assert run('snb-root', 'uninstall').returncode == 0
+        assert run('hf-root', 'apply').returncode == 0
+        assert run('hf-root', 'uninstall').returncode == 0
         assert settings() == INITIAL, settings()
         assert not os.path.exists(journal) and not os.path.exists(backups) and not os.path.exists(cfg)
-        assert os.path.isfile(os.path.join(snbroot, 'apk_state.dat'))
+        assert os.path.isfile(os.path.join(hfroot, 'apk_state.dat'))
         print('PASS: uninstall restores and removes only own config/backup')
 
         # 8. global disable -> no-op
         write_file(cfg, CONFIG.replace('enabled=1', 'enabled=0', 1))
-        assert run('snb-root', 'apply').returncode == 0
+        assert run('hf-root', 'apply').returncode == 0
         assert settings() == INITIAL
         assert not os.path.exists(journal) and not os.path.exists(backups)
         print('PASS: global disable is a no-op')
 
         # 9. traffic parsing with missing files + uid_stat + dumpsys fallback + repeated samples
         write_file(cfg, CONFIG)
-        r = run('snb-root', 'traffic')
+        r = run('hf-root', 'traffic')
         assert r.returncode == 0, r.stdout + r.stderr
         rows = parse_lines(r.stdout)
         by_iface = {row['iface']: row for row in rows if 'iface' in row}
@@ -309,7 +309,7 @@ def main():
         assert all('timestamp=' in line for line in r.stdout.splitlines())
         print('PASS: traffic one-shot parsing with sysfs/partial/missing + uid_stat/netstats')
 
-        r = run('snb-root', 'traffic', '1', '2')
+        r = run('hf-root', 'traffic', '1', '2')
         assert r.returncode == 0, r.stdout + r.stderr
         rows = parse_lines(r.stdout)
         wlan0 = [row for row in rows if row.get('iface') == 'wlan0']
@@ -320,7 +320,7 @@ def main():
         print('PASS: repeated traffic sampling with deltas')
 
         # 10. probe (machine-readable key=value)
-        r = run('snb-root', 'probe')
+        r = run('hf-root', 'probe')
         assert r.returncode == 0, r.stdout + r.stderr
         p = parse_kv(r.stdout)
         assert p['root_uid'] == '0'
@@ -335,7 +335,7 @@ def main():
         print('PASS: probe reports required key=value capability facts')
 
         # 11. sla indicator, no physical concurrency claim
-        r = run('snb-root', 'sla')
+        r = run('hf-root', 'sla')
         assert r.returncode == 0
         s = parse_kv(r.stdout)
         assert s['isSladRunning'] == '1'
@@ -344,7 +344,7 @@ def main():
         print('PASS: sla reports indicators without claiming concurrency')
 
         # 12. boot scripts: post-fs-data restores if applied; service.sh one-shot guard
-        assert run('snb-root', 'apply').returncode == 0
+        assert run('hf-root', 'apply').returncode == 0
         d = settings()
         d['secure/cloud_double_wifi_uidlist_v2'] = '1000,1001'
         json.dump(d, open(state, 'w'))
@@ -357,7 +357,7 @@ def main():
         assert r.returncode == 0 and 'com.example.downloader' in settings()['system/cloud_sla_whitelist']
         print('PASS: service.sh one-shot apply when enabled=1 and boot_apply=1')
 
-        run('snb-root', 'restore')
+        run('hf-root', 'restore')
         write_file(cfg, CONFIG.replace('enabled=1', 'enabled=0', 1).replace('boot_apply=0', 'boot_apply=1'))
         assert run('service.sh').returncode == 0 and settings() == INITIAL
         print('PASS: service.sh no-op when global disabled')
@@ -365,7 +365,7 @@ def main():
         # 13. reload_mode=restart is explicit opt-in only
         assert not os.path.exists(amlog)
         write_file(cfg, CONFIG.replace('reload_mode=observer', 'reload_mode=restart'))
-        assert run('snb-root', 'apply').returncode == 0
+        assert run('hf-root', 'apply').returncode == 0
         assert 'force-stop com.xiaomi.NetworkBoost' in open(amlog).read()
         print('PASS: reload_mode=restart force-stops NetworkBoost SLA only when configured')
 

@@ -1,11 +1,11 @@
-# Smart NetworkBoost 用户手册
+# HyperFlux（流擎）用户手册
 
 ## 1. 安装
 
-1. 安装 `dist/SmartNetworkBoost.apk`（无需 Root 即可安装与使用界面、监测、规则引擎、通知、磁贴）。
+1. 安装 `dist/HyperFlux.apk`（无需 Root 即可安装与使用界面、监测、规则引擎、通知、磁贴）。
 2. 首次打开：应用默认处于 `OFF`，不会改动任何系统设置或白名单。
 3. 授予通知权限（“检测到持续高速下载”提醒需要通知权限；Android 13+ 运行时请求）。
-4. 长按控制中心空白处，把「Smart NetworkBoost」磁贴拖入控制中心。
+4. 长按控制中心空白处，把「HyperFlux」磁贴拖入控制中心。
 
 可选 LSPosed：见 [LSPOSED.md](LSPOSED.md)。可选 Root 扩展：见 [../root-extension/README.md](../root-extension/README.md)。
 

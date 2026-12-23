@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the optional Smart NetworkBoost Root Extension Magisk/KernelSU ZIP.
+# Build the optional HyperFlux Root Extension Magisk/KernelSU ZIP.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 MOD="$ROOT/module"
-OUT="$ROOT/smartnetworkboost-root.zip"
+OUT="$ROOT/hyperflux-root.zip"
 
 echo "[1/3] Checking POSIX shell syntax..."
 for f in "$MOD"/customize.sh "$MOD"/post-fs-data.sh "$MOD"/service.sh \

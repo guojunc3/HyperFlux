@@ -7,7 +7,7 @@ SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$ROOT/tools/android-sdk}}"
 BT="$SDK/android-16"
 JAR="$SDK/android-36/android.jar"
 OUT="$HERE/build"
-FINAL="$HERE/SmartNetworkBoost.apk"
+FINAL="$HERE/HyperFlux.apk"
 
 AAPT2="$BT/aapt2"
 D8="$BT/d8"
@@ -61,15 +61,15 @@ PY
 "$ZIPALIGN" -f -p 4 "$OUT/packed.apk" "$OUT/aligned.apk"
 
 echo "[6/6] sign (debug keystore for local installation)"
-KS="$OUT/snb-debug.jks"
+KS="$OUT/hf-debug.jks"
 if [ ! -f "$KS" ]; then
-  keytool -genkeypair -v -keystore "$KS" -alias snb \
+  keytool -genkeypair -v -keystore "$KS" -alias hf \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass android -keypass android \
-    -dname "CN=SmartNetworkBoost, OU=Local, O=Local, L=Local, ST=Local, C=CN" >/dev/null 2>&1
+    -dname "CN=HyperFlux, OU=Local, O=Local, L=Local, ST=Local, C=CN" >/dev/null 2>&1
 fi
 cp "$OUT/aligned.apk" "$FINAL"
-"$APKSIGNER" sign --ks "$KS" --ks-key-alias snb \
+"$APKSIGNER" sign --ks "$KS" --ks-key-alias hf \
   --ks-pass pass:android --key-pass pass:android "$FINAL"
 "$APKSIGNER" verify --verbose --print-certs "$FINAL" | head -20
 echo "BUILT: $FINAL ($(stat -c%s "$FINAL") bytes)"

@@ -1,32 +1,32 @@
-# Smart NetworkBoost Root Extension（可选）
+# HyperFlux Root Extension（可选）
 
-这是 Smart NetworkBoost 主 APK 的**可选 Root 扩展**（Magisk / KernelSU 模块），不是必需组件。默认配置全部关闭；**不修改全局路由**（无 `ip rule` / `ip route` 写入），**不启动常驻 Root 看护进程**。
+这是 HyperFlux 主 APK 的**可选 Root 扩展**（Magisk / KernelSU 模块），不是必需组件。默认配置全部关闭；**不修改全局路由**（无 `ip rule` / `ip route` 写入），**不启动常驻 Root 看护进程**。
 
 ## 功能范围
 
-- 只做 Settings 白名单增量合并：发现设备上真实存在的双 Wi‑Fi / 双数据 / SLA 白名单 key，首次写入前按 key 备份精确原值到 `/data/adb/smartnetworkboost/backup/`，合并配置包（保留原有条目），记录写入日志 `/data/adb/smartnetworkboost/journal.txt`。
+- 只做 Settings 白名单增量合并：发现设备上真实存在的双 Wi‑Fi / 双数据 / SLA 白名单 key，首次写入前按 key 备份精确原值到 `/data/adb/hyperflux/backup/`，合并配置包（保留原有条目），记录写入日志 `/data/adb/hyperflux/journal.txt`。
 - 不重复写入 HyperCeiler / MultiRoute 的 key，绝不触碰 `global/multiroute_module_state`。
 - 精确回滚（`restore` / `uninstall`）、权限级流量采样（`traffic`）、Capability / SLA 指标探测（`probe`、`sla`）。
-- 与主 APK 共用 `/data/adb/smartnetworkboost/config.ini`，支持 `[global]`、`[double_wifi]`、`[double_data]`、`[sla]`、`[traffic]`、`[native]` 段落。
+- 与主 APK 共用 `/data/adb/hyperflux/config.ini`，支持 `[global]`、`[double_wifi]`、`[double_data]`、`[sla]`、`[traffic]`、`[native]` 段落。
 
 ## 安装与卸载
 
-1. 通过 Magisk / KernelSU 安装 `smartnetworkboost-root.zip`（安装时不会覆盖已有 `config.ini`）。
-2. 编辑 `/data/adb/smartnetworkboost/config.ini`，将 `[global] enabled=1` 及所需分类的 `enabled=1`、`packages=包名` 填好。
+1. 通过 Magisk / KernelSU 安装 `hyperflux-root.zip`（安装时不会覆盖已有 `config.ini`）。
+2. 编辑 `/data/adb/hyperflux/config.ini`，将 `[global] enabled=1` 及所需分类的 `enabled=1`、`packages=包名` 填好。
 3. 手动应用：
 
    ```sh
    su
-   /data/adb/modules/smartnetworkboost_root/files/bin/snb-root apply
-   /data/adb/modules/smartnetworkboost_root/files/bin/snb-root status
+   /data/adb/modules/hyperflux_root/files/bin/hf-root apply
+   /data/adb/modules/hyperflux_root/files/bin/hf-root status
    ```
 
-   模块 id 为 `smartnetworkboost_root`，对应安装路径 `/data/adb/modules/smartnetworkboost_root/files/bin/snb-root`。
+   模块 id 为 `hyperflux_root`，对应安装路径 `/data/adb/modules/hyperflux_root/files/bin/hf-root`。
 4. 卸载模块**之前**先执行：
 
    ```sh
    su
-   /data/adb/modules/smartnetworkboost_root/files/bin/snb-root uninstall
+   /data/adb/modules/hyperflux_root/files/bin/hf-root uninstall
    ```
 
    `uninstall` 会按备份恢复精确原值、删除 journal，并仅删除本扩展自己的 `config.ini` 与 `backup/`，不触碰其他模块或主 APK 的文件；随后在 Magisk / KernelSU 中移除模块。
@@ -56,7 +56,7 @@
 bash build.sh
 ```
 
-`build.sh` 会对所有脚本执行 `sh -n`，运行 `tests/test_root_ext.py`（模拟 Android `settings`/`cmd`/`getprop`/`service`/`sysctl`/`dumpsys` 与 sysfs/proc 的假 shell 环境，覆盖首次合并、云端覆盖后显式 re-apply、精确 restore、uninstall、全局关闭 no-op、流量缺失文件解析、probe、sla、开机脚本和 `reload_mode=restart`），随后打包 `smartnetworkboost-root.zip`。
+`build.sh` 会对所有脚本执行 `sh -n`，运行 `tests/test_root_ext.py`（模拟 Android `settings`/`cmd`/`getprop`/`service`/`sysctl`/`dumpsys` 与 sysfs/proc 的假 shell 环境，覆盖首次合并、云端覆盖后显式 re-apply、精确 restore、uninstall、全局关闭 no-op、流量缺失文件解析、probe、sla、开机脚本和 `reload_mode=restart`），随后打包 `hyperflux-root.zip`。
 
 ## 真实性说明
 

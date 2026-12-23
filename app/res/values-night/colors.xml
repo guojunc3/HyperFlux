@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="snb_accent">#FF6B9BFF</color>
-    <color name="snb_accent_soft">#FF1C2B4A</color>
-    <color name="snb_accent_text">#FF0F1624</color>
-    <color name="snb_bg">#FF111318</color>
-    <color name="snb_surface">#FF1C1F26</color>
-    <color name="snb_surface_alt">#FF252932</color>
-    <color name="snb_border">#FF30353F</color>
-    <color name="snb_text_primary">#FFF2F4F8</color>
-    <color name="snb_text_secondary">#FFA0A8B6</color>
-    <color name="snb_ok">#FF3DCB7A</color>
-    <color name="snb_warn">#FFFFB84D</color>
-    <color name="snb_error">#FFFF6B6B</color>
-    <color name="snb_neutral">#FF7C8494</color>
+    <color name="hf_accent">#FF6B9BFF</color>
+    <color name="hf_accent_soft">#FF1C2B4A</color>
+    <color name="hf_accent_text">#FF0F1624</color>
+    <color name="hf_bg">#FF111318</color>
+    <color name="hf_surface">#FF1C1F26</color>
+    <color name="hf_surface_alt">#FF252932</color>
+    <color name="hf_border">#FF30353F</color>
+    <color name="hf_text_primary">#FFF2F4F8</color>
+    <color name="hf_text_secondary">#FFA0A8B6</color>
+    <color name="hf_ok">#FF3DCB7A</color>
+    <color name="hf_warn">#FFFFB84D</color>
+    <color name="hf_error">#FFFF6B6B</color>
+    <color name="hf_neutral">#FF7C8494</color>
 </resources>

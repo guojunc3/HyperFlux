@@ -12,7 +12,7 @@
 
 ## 1. 已完成的本地自动化验证
 
-运行 `bash build.sh`（产物 `dist/SmartNetworkBoost.apk`、`dist/smartnetworkboost-root.zip`）：
+运行 `bash build.sh`（产物 `dist/HyperFlux.apk`、`dist/hyperflux-root.zip`）：
 
 | 测试 | 结果 |
 |---|---|
@@ -60,10 +60,10 @@
 |---|---|---|
 | P0 | APK 安装、界面、六页与三主题截图、配置保存、磁贴 | 截图 + 配置持久化日志 |
 | P1 | `TrafficStats`/`NetworkStatsManager` 精度与 UID 可用性、规则触发 | 采样日志 + 通知触发时间 |
-| P2 | LSPosed 加载与 Hook 命中 | `Settings.Global.smartnetworkboost_hook_state*`：`stage=HIT`、`hookRegistered>0`、`hitCount>0` |
+| P2 | LSPosed 加载与 Hook 命中 | `Settings.Global.hyperflux_hook_state*`：`stage=HIT`、`hookRegistered>0`、`hitCount>0` |
 | P3 | 原生 SLA 接受目标 UID / 包名；`Settings.System` SLA 值与 `SlaManager.isSladRunning()` 一致性 | `sla_hit:*:merged` + SLAD 日志/服务状态 |
 | P4 | 真实物理链路同时传输 | `wlan0`/`wlan1`/`rmnet_data*` 的 `rx_bytes` 同时增长 |
 | P5 | 真实下载 App 提速 | 单链路 vs 开启后多连接/单连接下载速度对比 |
-| P6 | 自动结束、手动持续、故障恢复 | 状态迁移日志 + `snb-root restore`/重启验证 |
+| P6 | 自动结束、手动持续、故障恢复 | 状态迁移日志 + `hf-root restore`/重启验证 |
 
 注意：`nb-multilink` 只能证明其自身连接的行为，不能代替真实下载 App 测试；`probe`/`sla`/`traffic` 输出仅为采样与指示指标，不构成物理并发证明。
