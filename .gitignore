@@ -1,0 +1,22 @@
+# Build outputs and release binaries (published via GitHub Releases)
+/dist/
+/app/build/
+/app/SmartNetworkBoost.apk
+/app/SmartNetworkBoost.apk.idsig
+*.apk
+*.zip
+*.idsig
+*.jks
+*.keystore
+
+# Downloaded Android build toolchain
+/tools/android-sdk/
+
+# Python / IDE / OS
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.idea/
+.vscode/
+.DS_Store
+*.log

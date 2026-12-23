@@ -1,0 +1,3 @@
+#!/sbin/sh
+echo "Install through the Magisk or KernelSU app, not recovery."
+exit 1

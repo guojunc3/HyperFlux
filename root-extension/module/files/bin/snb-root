@@ -1,0 +1,378 @@
+#!/system/bin/sh
+# Smart NetworkBoost - optional Root extension control tool.
+# POSIX sh / mksh / toybox compatible. No bash arrays, no daemon, no route changes.
+# All settings modifications are exact-backed-up first and can be restored.
+
+SELF_DIR=${0%/*}
+SNB_ROOT=${SNB_ROOT_OVERRIDE:-/data/adb/smartnetworkboost}
+SNB_CONF="$SNB_ROOT/config.ini"
+SNB_BACKUP="$SNB_ROOT/backup"
+SNB_JOURNAL="$SNB_ROOT/journal.txt"
+SNB_KEYS="$SNB_ROOT/discovered.keys"
+SNB_LOG="$SNB_ROOT/snb-root.log"
+SNB_MODDIR=${SNB_MODDIR_OVERRIDE:-${SELF_DIR%/files/bin}}
+SNB_TRAFFIC="$SNB_MODDIR/files/bin/snb-traffic"
+SNB_NET_DIR=${SNB_NET_DIR_OVERRIDE:-/sys/class/net}
+
+log() {
+    mkdir -p "$SNB_ROOT" 2>/dev/null || return 0
+    printf '%s [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" >> "$SNB_LOG" 2>/dev/null
+}
+
+cfg_get() {
+    # cfg_get <section> <key> [default] ; POSIX awk INI parser
+    [ -f "$SNB_CONF" ] || { [ -n "$3" ] && printf '%s\n' "$3"; return 0; }
+    awk -F= -v sec="$1" -v key="$2" -v def="$3" '
+        /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+        /^[[:space:]]*\[/ {
+            gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", $1)
+            cur=$1; next
+        }
+        cur==sec {
+            k=$1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+            v=substr($0, index($0, "=")+1)
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+            if (k==key) { print v; found=1; exit }
+        }
+        END { if (!found && def != "") print def }
+    ' "$SNB_CONF"
+}
+
+clean_list() {
+    # normalize separators (, ; | whitespace) to newlines, drop blanks and duplicates
+    tr ',;| \t\r\n' '\n\n\n\n\n\n\n' | awk 'NF && !seen[$0]++'
+}
+
+pkg_to_uid() {
+    p="$1"
+    [ -n "$p" ] || return 0
+    cmd package list packages -U "$p" 2>/dev/null | head -n 1 | sed -n 's/.*uid:\([0-9][0-9]*\).*/\1/p'
+}
+
+classify_key() {
+    # $1 = lowercase key name ; never touch HyperCeiler / MultiRoute keys
+    case "$1" in
+        *multiroute*|*hyperceiler*|*module_state*) echo skip ;;
+        *cloud_sla*|*sla_whitelist*|*sla_uidlist*|*sla_app_list*|*sla_applist*) echo sla ;;
+        *double_wifi*|*dual_wifi*)
+            case "$1" in *uid*|*white*|*list*|*pkg*|*app*) echo double_wifi ;; *) echo skip ;; esac
+            ;;
+        *double_data*|*dual_data*)
+            case "$1" in *uid*|*white*|*list*|*pkg*|*app*) echo double_data ;; *) echo skip ;; esac
+            ;;
+        *) echo skip ;;
+    esac
+}
+
+is_uid_key() {
+    case "$1" in *uid*|*Uid*|*UID*) return 0 ;; *) return 1 ;; esac
+}
+
+discover_keys() {
+    mkdir -p "$SNB_ROOT" 2>/dev/null
+    : > "$SNB_KEYS.new"
+    for ns in secure global system; do
+        settings list "$ns" 2>/dev/null | while IFS= read -r line; do
+            key=${line%%=*}
+            [ -n "$key" ] || continue
+            lc=$(printf '%s' "$key" | tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz')
+            cat=$(classify_key "$lc")
+            [ "$cat" = "skip" ] && continue
+            printf '%s|%s|%s\n' "$ns" "$key" "$cat" >> "$SNB_KEYS.new"
+        done
+    done
+    sort -u "$SNB_KEYS.new" > "$SNB_KEYS"
+    rm -f "$SNB_KEYS.new"
+}
+
+detect_delim() {
+    v="$1"
+    case "$v" in
+        \[*) echo "," ;;
+        *\;*) echo ";" ;;
+        *\|*) echo "|" ;;
+        *" "*) echo " " ;;
+        *) echo "," ;;
+    esac
+}
+
+tokenize_value() {
+    v="$1"
+    case "$v" in
+        \[*)
+            printf '%s\n' "$v" | sed 's/^\[//; s/\]$//; s/"//g' | tr ',;|' '\n\n\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$'
+            ;;
+        *)
+            printf '%s\n' "$v" | clean_list
+            ;;
+    esac
+}
+
+merge_value() {
+    # merge_value <original_value> <wanted_packages_newline_list> <key>
+    orig="$1"; want="$2"; key="$3"
+    existing=$(tokenize_value "$orig")
+    merged=$(printf '%s\n%s\n' "$existing" "$want" | while IFS= read -r item; do
+        case "$item" in
+            [0-9]*) tok="$item" ;;
+            *)
+                uid=$(pkg_to_uid "$item")
+                if is_uid_key "$key"; then
+                    [ -n "$uid" ] && tok="$uid" || tok=""
+                else
+                    tok="$item"
+                fi
+                ;;
+        esac
+        [ -n "$tok" ] && printf '%s\n' "$tok"
+    done | clean_list)
+    [ -n "$merged" ] || { printf '%s\n' "$orig"; return 0; }
+    case "$orig" in
+        \[*)
+            printf '['
+            first=1
+            printf '%s\n' "$merged" | while IFS= read -r tok; do
+                [ "$first" -eq 1 ] || printf ','
+                printf '"%s"' "$tok"
+                first=0
+            done
+            printf ']'
+            ;;
+        *)
+            delim=$(detect_delim "$orig")
+            if [ "$delim" = " " ]; then
+                printf '%s\n' "$merged" | tr '\n' ' ' | sed 's/ $//'
+            else
+                printf '%s\n' "$merged" | tr '\n' "$delim" | sed "s/${delim}$//"
+            fi
+            ;;
+    esac
+}
+
+backup_key() {
+    # Exact original value, backed up once (before first write only)
+    ns="$1"; key="$2"; fn="$SNB_BACKUP/${ns}.${key}"
+    mkdir -p "$SNB_BACKUP" 2>/dev/null || return 1
+    [ -f "$fn" ] && return 0
+    val=$(settings get "$ns" "$key" 2>/dev/null); rc=$?
+    if [ "$rc" -eq 0 ] && [ "$val" != "null" ]; then
+        printf '# existed=1\n%s\n' "$val" > "$fn"
+        log "BACKUP" "$ns/$key = $val"
+    else
+        printf '# existed=0\n\n' > "$fn"
+        log "BACKUP" "$ns/$key = <absent>"
+    fi
+}
+
+want_for_category() {
+    cat="$1"
+    case "$cat" in
+        double_wifi)
+            [ "$(cfg_get double_wifi enabled 0)" = "1" ] || { printf '\n'; return 0; }
+            printf '%s\n' "$(cfg_get double_wifi packages '')"
+            ;;
+        double_data)
+            [ "$(cfg_get double_data enabled 0)" = "1" ] || { printf '\n'; return 0; }
+            printf '%s\n' "$(cfg_get double_data packages '')"
+            ;;
+        sla)
+            cw=$(cfg_get sla cloud_whitelist '')
+            if [ -n "$cw" ]; then
+                printf '%s\n' "$cw"
+            else
+                w=""; d=""
+                [ "$(cfg_get double_wifi enabled 0)" = "1" ] && w=$(cfg_get double_wifi packages '')
+                [ "$(cfg_get double_data enabled 0)" = "1" ] && d=$(cfg_get double_data packages '')
+                printf '%s\n%s\n' "$w" "$d" | clean_list
+            fi
+            ;;
+        *) printf '\n' ;;
+    esac
+}
+
+sla_reload() {
+    mode=$(cfg_get native reload_mode observer)
+    [ "$mode" = "restart" ] || return 0
+    for pkg in $(pm list packages 2>/dev/null | grep -i 'networkboost' | sed 's/^package://'); do
+        case "$pkg" in *sla*|*NetworkBoost*)
+            am force-stop "$pkg" 2>/dev/null
+            log "RELOAD" "force-stopped $pkg (reload_mode=restart)"
+            ;;
+        esac
+    done
+}
+
+do_apply() {
+    if [ "$(cfg_get global enabled 0)" != "1" ]; then
+        printf 'global disabled; no settings changed\n'
+        return 0
+    fi
+    [ -f "$SNB_CONF" ] || { printf 'config not found: %s\n' "$SNB_CONF"; return 1; }
+    discover_keys
+    : > "$SNB_JOURNAL.new"
+    changed=0
+    while IFS='|' read -r ns key cat; do
+        [ -n "$key" ] || continue
+        want=$(want_for_category "$cat")
+        want=$(printf '%s\n' "$want" | clean_list)
+        [ -n "$want" ] || continue
+        orig=$(settings get "$ns" "$key" 2>/dev/null)
+        [ "$orig" = "null" ] && orig=""
+        new=$(merge_value "$orig" "$want" "$key")
+        if [ "$new" != "$orig" ]; then
+            backup_key "$ns" "$key" || continue
+            settings put "$ns" "$key" "$new" 2>/dev/null
+            rc=$?
+            if [ "$rc" -eq 0 ]; then
+                printf '%s|%s|%s|%s\n' "$ns" "$key" "$new" "$(date '+%Y-%m-%d %H:%M:%S')" >> "$SNB_JOURNAL.new"
+                changed=$((changed + 1))
+                log "APPLY" "$ns/$key merged rc=0"
+            else
+                log "APPLY" "$ns/$key FAILED rc=$rc"
+            fi
+        fi
+    done < "$SNB_KEYS"
+    mv -f "$SNB_JOURNAL.new" "$SNB_JOURNAL"
+    sla_reload
+    printf 'apply done: %d key(s) written, backups intact, journal=%s\n' "$changed" "$SNB_JOURNAL"
+}
+
+restore_all() {
+    if [ -d "$SNB_BACKUP" ]; then
+        for fn in "$SNB_BACKUP"/*; do
+            [ -f "$fn" ] || continue
+            base=${fn##*/}
+            ns=${base%%.*}
+            key=${base#*.}
+            existed=$(sed -n '1s/^# existed=//p' "$fn")
+            if [ "$existed" = "1" ]; then
+                val=$(tail -n +2 "$fn")
+                settings put "$ns" "$key" "$val" 2>/dev/null
+                log "RESTORE" "$ns/$key restored exact original"
+            else
+                settings delete "$ns" "$key" 2>/dev/null
+                log "RESTORE" "$ns/$key deleted (was absent)"
+            fi
+            rm -f "$fn"
+        done
+        rmdir "$SNB_BACKUP" 2>/dev/null
+    fi
+    rm -f "$SNB_JOURNAL"
+    printf 'restore done: exact original values restored, journal removed\n'
+}
+
+do_uninstall() {
+    restore_all
+    rm -f "$SNB_CONF" "$SNB_KEYS" "$SNB_LOG"
+    printf 'uninstall done: own config/backup/journal removed; other modules untouched\n'
+}
+
+do_status() {
+    nb=$([ -d "$SNB_BACKUP" ] && ls -1 "$SNB_BACKUP" 2>/dev/null | wc -l || echo 0)
+    je=$([ -f "$SNB_JOURNAL" ] && wc -l < "$SNB_JOURNAL" || echo 0)
+    printf '=== Smart NetworkBoost Root Extension (read-only) ===\n'
+    printf 'config: %s\n' "$SNB_CONF"
+    printf 'global.enabled: %s\n' "$(cfg_get global enabled 0)"
+    printf 'global.boot_apply: %s\n' "$(cfg_get global boot_apply 0)"
+    printf 'native.reload_mode: %s\n' "$(cfg_get native reload_mode observer)"
+    printf 'applied: %s\n' "$([ -f "$SNB_JOURNAL" ] && echo yes || echo no)"
+    printf 'journal_entries: %s\n' "$je"
+    printf 'backups: %s\n' "$nb"
+    printf 'global_routing_modified: 0\n'
+    printf 'watchdog_running: 0\n'
+    if [ -f "$SNB_KEYS" ]; then
+        while IFS='|' read -r ns key cat; do
+            [ -n "$key" ] || continue
+            printf '  [%s] %s/%s = %s\n' "$cat" "$ns" "$key" "$(settings get "$ns" "$key" 2>/dev/null)"
+        done < "$SNB_KEYS"
+    fi
+}
+
+iface_list() {
+    for name in wlan0 wlan1 tun0; do
+        printf '%s\n' "$name"
+    done
+    for p in "$SNB_NET_DIR"/rmnet_data*; do
+        [ -d "$p" ] || continue
+        printf '%s\n' "${p##*/}"
+    done
+}
+
+do_probe() {
+    uid=$(id -u 2>/dev/null || printf '0')
+    mptcp=$(sysctl net.mptcp.enabled 2>/dev/null | sed -n 's/.*= *//p')
+    [ -n "$mptcp" ] || mptcp=$(cat /proc/sys/net/mptcp/enabled 2>/dev/null || printf 'NA')
+    svcs=$(service list 2>/dev/null | grep -i slaservice | sed 's/^[0-9]*[[:space:]]*//; s/^sla:[[:space:]]*//; s/[[:space:]].*$//' | tr '\n' ' ' | sed 's/ $//')
+    ifaces=""
+    for p in "$SNB_NET_DIR"/*; do
+        [ -d "$p" ] || continue
+        ifaces="$ifaces ${p##*/}"
+    done
+    ifaces=$(printf '%s\n' "$ifaces" | sed 's/^ //')
+    printf 'timestamp=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+    printf 'root_uid=%s\n' "$uid"
+    printf 'sys.multiroute.state=%s\n' "$(getprop sys.multiroute.state 2>/dev/null)"
+    printf 'global/multiroute_module_state=%s\n' "$(settings get global multiroute_module_state 2>/dev/null)"
+    printf 'linkturbo_is_slad_running=%s\n' "$(getprop linkturbo_is_slad_running 2>/dev/null)"
+    printf 'net.mptcp.enabled=%s\n' "$mptcp"
+    printf 'ro.build.fingerprint=%s\n' "$(getprop ro.build.fingerprint 2>/dev/null)"
+    printf 'sla_service_present=%s\n' "$([ -n "$svcs" ] && echo 1 || echo 0)"
+    printf 'sla_services=%s\n' "${svcs:-NA}"
+    printf 'interfaces=%s\n' "${ifaces:-NA}"
+}
+
+do_sla() {
+    prop=$(getprop linkturbo_is_slad_running 2>/dev/null)
+    svcs=$(service list 2>/dev/null | grep -i slaservice | sed 's/^[0-9]*[[:space:]]*//; s/^sla:[[:space:]]*//; s/[[:space:]].*$//' | tr '\n' ' ' | sed 's/ $//')
+    pid=$(pidof slad 2>/dev/null || printf '')
+    running=0
+    [ "$prop" = "1" ] && running=1
+    [ -n "$svcs" ] && running=1
+    [ -n "$pid" ] && running=1
+    printf 'isSladRunning=%s\n' "$running"
+    printf 'linkturbo_is_slad_running=%s\n' "${prop:-NA}"
+    printf 'slad_service_present=%s\n' "$([ -n "$svcs" ] && echo 1 || echo 0)"
+    printf 'slad_services=%s\n' "${svcs:-NA}"
+    printf 'slad_pid=%s\n' "${pid:-NA}"
+    printf 'sys.multiroute.state=%s\n' "$(getprop sys.multiroute.state 2>/dev/null)"
+    printf 'global/multiroute_module_state=%s\n' "$(settings get global multiroute_module_state 2>/dev/null)"
+    printf 'system/cloud_sla_whitelist=%s\n' "$(settings get system cloud_sla_whitelist 2>/dev/null)"
+    printf 'concurrency_claimed=0\n'
+    printf 'physical_concurrency_verified=0\n'
+    printf 'indicator_note=property_and_service_indicators_only\n'
+}
+
+do_help() {
+    cat <<EOF
+Usage: snb-root <command>
+  apply                 discover settings keys, back up exact originals, merge packages
+  restore               restore exact original values from backup and delete journal
+  status                read-only summary of applied/backup state
+  probe                 machine-readable key=value capability/device facts
+  traffic [sec] [count] one-shot or repeated privileged traffic sampling
+  sla                   isSladRunning-equivalent indicators (no concurrency claim)
+  uninstall             restore + remove own config/backup (other modules untouched)
+  help                  this help
+
+Config: $SNB_CONF
+Backup: $SNB_BACKUP
+Journal: $SNB_JOURNAL
+Optional root extension: no global routing changes, no always-on daemon.
+EOF
+}
+
+case "$1" in
+    apply)     do_apply ;;
+    restore)   restore_all ;;
+    status)    do_status ;;
+    probe)     do_probe ;;
+    sla)       do_sla ;;
+    traffic)   shift; [ -f "$SNB_TRAFFIC" ] && sh "$SNB_TRAFFIC" "$@" || printf 'traffic helper missing: %s\n' "$SNB_TRAFFIC" >&2 ;;
+    uninstall) do_uninstall ;;
+    help|-h|--help|'') do_help ;;
+    *)
+        printf 'unknown command: %s\n' "$1" >&2
+        do_help
+        exit 1
+        ;;
+esac

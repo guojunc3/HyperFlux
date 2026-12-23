@@ -1,0 +1,6 @@
+id=smartnetworkboost_root
+name=Smart NetworkBoost Root Extension
+version=v1.0.0
+versionCode=100
+author=SmartNetworkBoost
+description=Optional root extension for Smart NetworkBoost: exact-backup settings whitelist writes, privileged traffic sampling and SLA/capability probes. Does NOT modify global routing and starts NO always-on root daemon.
