@@ -33,6 +33,7 @@ public final class TrafficMonitor {
     private final Map<Integer, long[]> lastUid = new HashMap<>();
     private long mobileSessionBytes = 0L;
     private boolean nsmPermitted = false;
+    private long counterResetCount = 0L;
 
     public TrafficMonitor(Context ctx) {
         this.ctx = ctx;
@@ -55,12 +56,26 @@ public final class TrafficMonitor {
         long tx = TrafficStats.getTotalTxBytes();
         long mobile = TrafficStats.getMobileRxBytes() + TrafficStats.getMobileTxBytes();
         long dt = Math.max(1L, now - lastTimeMs);
-        if (lastGlobalRx >= 0 && rx >= lastGlobalRx) {
+        s.globalDataAvailable = rx >= 0 && tx >= 0;
+        s.counterResetCount = counterResetCount;
+        if (lastGlobalRx >= 0 && (rx < lastGlobalRx || tx < lastGlobalTx)) {
+            // Counter reset (reboot / network stack restart / interface teardown).
+            counterResetCount++;
+            s.counterResetCount = counterResetCount;
+            s.counterReset = true;
+            lastUid.clear();
+            Logger.log(ctx, "traffic counter reset rx=" + rx + " tx=" + tx
+                    + " prevRx=" + lastGlobalRx + " prevTx=" + lastGlobalTx);
+        } else if (lastGlobalRx >= 0 && rx >= lastGlobalRx && tx >= lastGlobalTx && s.globalDataAvailable) {
             s.downBytesPerSec = (rx - lastGlobalRx) * 1000L / dt;
             s.upBytesPerSec = (tx - lastGlobalTx) * 1000L / dt;
         }
         if (lastMobileBytes >= 0 && mobile >= lastMobileBytes) {
             mobileSessionBytes += Math.max(0L, mobile - lastMobileBytes);
+        }
+        if (lastMobileBytes >= 0 && mobile < lastMobileBytes) {
+            // Mobile counter reset: do not add a negative delta.
+            Logger.log(ctx, "mobile traffic counter reset");
         }
         s.mobileSessionBytes = mobileSessionBytes;
         lastGlobalRx = rx;
@@ -68,8 +83,8 @@ public final class TrafficMonitor {
         lastMobileBytes = mobile;
         lastTimeMs = now;
 
-        // UID-level sampling for configured apps + our own UID. Never claim full accuracy
-        // when the platform returns -1 or PACKAGE_USAGE_STATS is unavailable.
+        // UID-level sampling is best-effort diagnostics / SELECTED_APPS / GLOBAL_EXCLUDE only.
+        // GLOBAL mode NEVER substitutes this partial UID sum for global TrafficStats.
         Map<Integer, String> uidPkgs = new HashMap<>();
         for (Config.AppRule r : cfg.apps.values()) {
             try {
@@ -89,9 +104,15 @@ public final class TrafficMonitor {
             int uid = e.getKey();
             long urx = TrafficStats.getUidRxBytes(uid);
             long utx = TrafficStats.getUidTxBytes(uid);
-            if (urx < 0 || utx < 0) continue;
+            if (urx < 0 || utx < 0) {
+                if (cfg.scope == Config.Scope.GLOBAL_EXCLUDE) {
+                    Config.AppRule r = cfg.apps.get(e.getValue());
+                    if (r != null && r.excludeMonitor) s.globalExcludeAccurate = false;
+                }
+                continue;
+            }
             long[] prev = lastUid.get(uid);
-            if (prev != null) {
+            if (prev != null && !s.counterReset) {
                 long d = Math.max(0L, urx - prev[0]) * 1000L / dt;
                 long u = Math.max(0L, utx - prev[1]) * 1000L / dt;
                 s.uidRates.put(uid, new long[]{d, u});
@@ -100,6 +121,21 @@ public final class TrafficMonitor {
             lastUid.put(uid, new long[]{urx, utx});
         }
         s.uidDataAvailable = !s.uidRates.isEmpty();
+        s.uidCoverageComplete = false; // Android does not expose all UID stats to third-party apps.
+        if (cfg.scope == Config.Scope.GLOBAL_EXCLUDE) {
+            s.globalExcludeAccurate = !s.counterReset && s.globalDataAvailable;
+            for (Config.AppRule r : cfg.apps.values()) {
+                if (!r.excludeMonitor) continue;
+                Integer uid = null;
+                try {
+                    uid = ctx.getPackageManager().getApplicationInfo(r.packageName, 0).uid;
+                } catch (Throwable ignored) {}
+                if (uid == null || !s.uidRates.containsKey(uid)) {
+                    s.globalExcludeAccurate = false;
+                    break;
+                }
+            }
+        }
         s.foregroundUid = foregroundPkg == null ? -1 : uidPkgs.entrySet().stream()
                 .filter(e -> foregroundPkg.equals(e.getValue()))
                 .mapToInt(Map.Entry::getKey).findFirst().orElse(-1);

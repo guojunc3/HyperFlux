@@ -1,4 +1,4 @@
-# Smart NetworkBoost
+# Smart NetworkBoost v1.0.1
 
 [![CI](https://github.com/guojunc3/SmartNetworkBoost/actions/workflows/ci.yml/badge.svg)](https://github.com/guojunc3/SmartNetworkBoost/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -6,7 +6,7 @@
 
 面向 **Redmi K90 Pro Max / HyperOS 中国版** 的全局智能多链路网络加速管理器。单一主 APK 提供界面、后台流量监测、智能规则引擎、通知与 Quick Settings 磁贴；LSPosed 模块入口内嵌于同一 APK；Root 扩展为可选 Magisk / KernelSU 模块。
 
-> **真实性声明**：本项目在**无目标真机 / ADB** 的环境构建，已完成源码级构建、纯 Java 单元测试、APK 结构校验和 Root 扩展模拟环境测试；**真机验收阶段 P2–P6 尚未执行**，且未实现单 TCP 连接聚合。资格开放、Hook 命中、SLA 服务运行均不等于物理链路并发。详见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+> **真实性声明**：本项目在**无目标真机 / ADB / 模拟器**的环境构建，已完成源码级构建、纯 Java 单元测试、APK 结构校验和 Root 扩展模拟环境测试；**真机与模拟器视觉/功能验收、P2–P6 尚未执行**，且未实现单 TCP 连接聚合。资格开放、Hook 命中、SLA 服务运行均不等于物理链路并发。详见 [docs/TESTING.md](docs/TESTING.md) 与 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
 ## 核心行为
 
@@ -15,6 +15,11 @@
 3. 按用户自定义阈值判断是否触发，并提醒用户。
 4. 用户确认后启用小米原生 SLA / SLAD 多链路资格；下载结束后自动恢复原生状态。
 5. 控制中心磁贴支持手动持续加速；参数、应用策略与统计全部可配置、可导出。
+
+## v1.0.1 主要变更
+
+- **稳定性修复**：`MonitorService` 改用 `foregroundServiceType="specialUse"`（声明 subtype、保留 `targetSdkVersion=36`）；全局流量检测不再退化为有限 UID 求和；`MANUAL_PERSISTENT` 独立于 `smartEnabled`；双 Wi-Fi / 双数据名单严格三态分离；`RootExecutor` 异步读取 stdout/stderr 并真正限时终止；Hook 诊断区分 `LOAD/HOOK/HIT/RESULT/ERROR` 并跨进程聚合；SLA 状态改由 `Settings.System.getInt()` 读取。
+- **UI/UX 重设计**：MIUIX / HyperOS 风格自绘组件 + Android 12+ 平台 Material You 动态配色（零第三方 UI 依赖），六个页面、浅色/深色/跟随系统/动态配色四态主题，详见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
 
 ## 设计原则
 
@@ -69,8 +74,9 @@ CI 工作流已启用：[.github/workflows/ci.yml](.github/workflows/ci.yml)（�
 
 | 测试 | 结果 |
 |---|---|
-| `app/tests/CoreTest.java`（纯 Java 39 项） | `CORE_TEST_OK checks=39` |
-| `app/tests/test_apk.py`（构建/签名/清单/DEX/资源 30 项） | `APK_TEST_OK checks=30` |
+| `app/tests/CoreTest.java`（纯 Java 59 项，含 v1.0.1 回归） | `CORE_TEST_OK checks=59` |
+| `app/tests/RootExecutorTest.java`（Root 超时/拒绝/大输出 9 项） | `ROOT_EXECUTOR_TEST_OK checks=9` |
+| `app/tests/test_apk.py`（构建/签名/清单/DEX/资源/源码契约 61 项） | `APK_TEST_OK checks=61` |
 | `root-extension/tests/test_root_ext.py`（模拟 Android shell 17 项） | `ALL LOCAL TESTS PASSED` |
 
 ## 文档
@@ -81,6 +87,7 @@ CI 工作流已启用：[.github/workflows/ci.yml](.github/workflows/ci.yml)（�
 - [兼容性与能力边界](docs/COMPATIBILITY.md)
 - [故障恢复与卸载指南](docs/RECOVERY.md)
 - [测试证据与分阶段验收](docs/TESTING.md)
+- [UI 组件与主题实现说明](docs/UI_DESIGN.md)
 - [Root 扩展说明](root-extension/README.md)
 - [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md)
 

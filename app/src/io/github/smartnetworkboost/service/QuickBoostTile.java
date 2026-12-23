@@ -37,8 +37,14 @@ public final class QuickBoostTile extends TileService {
                 break;
             case SMART_STANDBY:
                 tile.setState(Tile.STATE_INACTIVE);
-                tile.setLabel("智能待机");
-                tile.setContentDescription("监测下载流量，满足条件后提醒");
+                if (sm.isMonitorRunning()) {
+                    tile.setLabel("智能待机");
+                    tile.setContentDescription("监测下载流量，满足条件后提醒");
+                } else {
+                    tile.setState(Tile.STATE_UNAVAILABLE);
+                    tile.setLabel("监测未运行");
+                    tile.setContentDescription("点击恢复后台监测或手动加速");
+                }
                 break;
             case AUTO_PENDING:
                 tile.setState(Tile.STATE_UNAVAILABLE);
@@ -77,7 +83,21 @@ public final class QuickBoostTile extends TileService {
             sm.transition(Event.MANUAL_ON, "tile_toggle_on", "tile");
             Logger.log(this, "tile manual on, state=" + sm.state());
         }
+        startMonitorIfNeeded(sm);
         refresh();
+    }
+
+    private void startMonitorIfNeeded(StateManager sm) {
+        if (sm.isMonitorRunning()) return;
+        if (!sm.config().smartEnabled && !sm.isBoostActive()) return;
+        try {
+            Intent i = new Intent(this, MonitorService.class);
+            i.setAction(MonitorService.ACTION_START);
+            i.putExtra(MonitorService.EXTRA_ORIGIN, "TILE");
+            startForegroundService(i);
+        } catch (Throwable t) {
+            Logger.log(this, "tile start monitor failed: " + t);
+        }
     }
 
     /** Long-press is handled by SystemUI, which invokes the tile's settings intent. */

@@ -20,6 +20,15 @@ public final class RuleEngine {
         public long downBytesPerSec;
         public long upBytesPerSec;
         public boolean uidDataAvailable;
+        /** Global TrafficStats availability; false only when the platform cannot report totals. */
+        public boolean globalDataAvailable = true;
+        /** Android cannot expose every UID's counters to a third-party app. */
+        public boolean uidCoverageComplete = false;
+        /** True only when every excluded UID's delta was reliably subtracted from global. */
+        public boolean globalExcludeAccurate = false;
+        public boolean counterReset = false;
+        public long counterResetCount = 0L;
+        public String precisionNote = "";
         /** uid -> {downBps, upBps, packageName} */
         public final Map<Integer, long[]> uidRates = new java.util.LinkedHashMap<>();
         public final Map<Integer, String> uidPackages = new java.util.LinkedHashMap<>();
@@ -72,6 +81,12 @@ public final class RuleEngine {
         }
         long observed = observedDirection(c, s);
         List<String> activePkgs = activePackages(c, s);
+        s.precisionNote = "";
+        if (c.scope == Config.Scope.GLOBAL_EXCLUDE && !s.globalExcludeAccurate) {
+            s.precisionNote = "global_exclude_inaccurate_fallback";
+        } else if (!s.uidCoverageComplete) {
+            s.precisionNote = "uid_stats_partial";
+        }
 
         if (state == State.AUTO_TEMP) {
             if (autoBoostStartedMs == 0L) autoBoostStartedMs = nowMs;
@@ -149,17 +164,56 @@ public final class RuleEngine {
     long observedDirection(Config c, Sample s) {
         long down = s.downBytesPerSec;
         long up = s.upBytesPerSec;
-        if (s.uidDataAvailable && !s.uidRates.isEmpty()) {
-            long fd = 0L, fu = 0L;
-            for (Map.Entry<Integer, long[]> e : s.uidRates.entrySet()) {
-                long[] r = e.getValue();
-                if (r == null || r.length < 2) continue;
-                if (!uidEligible(c, s, e.getKey())) continue;
-                fd += Math.max(0L, r[0]);
-                fu += Math.max(0L, r[1]);
+        switch (c.scope) {
+            case SELECTED_APPS:
+            case FOREGROUND_AND_BACKGROUND: {
+                long fd = 0L, fu = 0L;
+                for (Map.Entry<Integer, long[]> e : s.uidRates.entrySet()) {
+                    long[] r = e.getValue();
+                    if (r == null || r.length < 2) continue;
+                    if (!uidEligible(c, s, e.getKey())) continue;
+                    fd += Math.max(0L, r[0]);
+                    fu += Math.max(0L, r[1]);
+                }
+                down = fd;
+                up = fu;
+                break;
             }
-            down = fd;
-            up = fu;
+            case FOREGROUND_ONLY: {
+                long[] r = s.uidRates.get(s.foregroundUid);
+                if (r != null && r.length >= 2 && uidEligible(c, s, s.foregroundUid)) {
+                    down = Math.max(0L, r[0]);
+                    up = Math.max(0L, r[1]);
+                } else {
+                    down = 0L;
+                    up = 0L;
+                }
+                break;
+            }
+            case GLOBAL_EXCLUDE: {
+                // Only subtract excluded UIDs when every excluded UID has a valid counter;
+                // otherwise fall back to global totals instead of fabricating accuracy.
+                if (s.globalExcludeAccurate && !s.uidRates.isEmpty()) {
+                    long ed = 0L, eu = 0L;
+                    for (Map.Entry<Integer, long[]> e : s.uidRates.entrySet()) {
+                        long[] r = e.getValue();
+                        if (r == null || r.length < 2) continue;
+                        String pkg = s.uidPackages.get(e.getKey());
+                        AppRule rule = pkg == null ? null : c.apps.get(pkg);
+                        if (rule != null && rule.excludeMonitor) {
+                            ed += Math.max(0L, r[0]);
+                            eu += Math.max(0L, r[1]);
+                        }
+                    }
+                    down = Math.max(0L, s.downBytesPerSec - ed);
+                    up = Math.max(0L, s.upBytesPerSec - eu);
+                }
+                break;
+            }
+            case GLOBAL:
+            default:
+                // GLOBAL always uses full-system TrafficStats; never degrade to a partial UID sum.
+                break;
         }
         switch (c.direction) {
             case DOWNLOAD: return Math.max(0L, down);
@@ -193,8 +247,9 @@ public final class RuleEngine {
     private boolean scopeAllowed(Config c, Sample s) {
         switch (c.scope) {
             case GLOBAL:
+                return s.globalDataAvailable;
             case GLOBAL_EXCLUDE:
-                return !s.uidDataAvailable || s.uidRates.isEmpty() || hasEligibleUid(c, s);
+                return s.globalDataAvailable;
             case SELECTED_APPS:
                 return s.uidDataAvailable && hasEligibleUid(c, s);
             case FOREGROUND_ONLY:

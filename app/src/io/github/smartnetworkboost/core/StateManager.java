@@ -27,6 +27,12 @@ public final class StateManager {
 
     private Observer observer;
 
+    /** Runtime foreground-monitor status; never persisted and never conflated with SLA status. */
+    private volatile boolean monitorRunning = false;
+    private volatile String monitorOrigin = "NONE";
+    private volatile String monitorDegradedReason = "";
+    private volatile long monitorStartedAtMs = 0L;
+
     public static synchronized StateManager get(Context ctx) {
         if (instance == null) instance = new StateManager(ctx.getApplicationContext());
         return instance;
@@ -41,23 +47,23 @@ public final class StateManager {
         String saved = ctx.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_STATE, "");
         Config cfg = configStore.get();
-        if (!cfg.smartEnabled) {
-            machine.onEvent(Event.INIT, System.currentTimeMillis(), "", "init",
+        machine.restore(saved, System.currentTimeMillis(), Capabilities.slaStatus());
+        if (!cfg.smartEnabled && machine.getState() != State.MANUAL_PERSISTENT) {
+            machine.onEvent(Event.DISABLE, System.currentTimeMillis(), "smart_disabled", "init",
                     Capabilities.slaStatus(), cfg.minBoostSec * 1000L, cfg.maxTempBoostMin * 60_000L);
-        } else {
-            machine.restore(saved, System.currentTimeMillis(), Capabilities.slaStatus());
         }
         machine.setListener(t -> {
             persistState();
             history.addTransition(t.toString());
             Logger.log(ctx, "STATE " + t);
-            if (observer != null) {
-                try { observer.onStateChanged(t); } catch (Throwable ignored) {}
-            }
+            notifyObserver(t);
         });
         persistState();
         configStore.addListener(c -> {
-            if (!c.smartEnabled && machine.getState() != State.OFF) {
+            // Closing smart monitoring must NOT close an active MANUAL_PERSISTENT boost.
+            if (!c.smartEnabled && machine.getState() == State.MANUAL_PERSISTENT) {
+                applyCapabilities();
+            } else if (!c.smartEnabled && machine.getState() != State.OFF) {
                 transition(Event.DISABLE, "smart_disabled", "config");
             } else if (c.smartEnabled && machine.getState() == State.OFF) {
                 transition(Event.ENABLE_SMART, "smart_enabled", "config");
@@ -71,6 +77,27 @@ public final class StateManager {
 
     public Config config() { return configStore.get(); }
     public State state() { return machine.getState(); }
+    /** True only when a real boost state is active, independent of smartEnabled. */
+    public boolean isBoostActive() { return machine.isBoostActive(); }
+
+    public boolean isMonitorRunning() { return monitorRunning; }
+    public String getMonitorOrigin() { return monitorOrigin; }
+    public String getMonitorDegradedReason() { return monitorDegradedReason; }
+    public long getMonitorStartedAtMs() { return monitorStartedAtMs; }
+
+    public void setMonitorStatus(boolean running, String origin, String degradedReason, long startedAtMs) {
+        this.monitorRunning = running;
+        this.monitorOrigin = origin == null ? "NONE" : origin;
+        this.monitorDegradedReason = degradedReason == null ? "" : degradedReason;
+        this.monitorStartedAtMs = startedAtMs;
+        notifyObserver(null);
+    }
+
+    private void notifyObserver(Transition t) {
+        if (observer != null) {
+            try { observer.onStateChanged(t); } catch (Throwable ignored) {}
+        }
+    }
 
     public Transition transition(Event event, String detail, String source) {
         Config c = config();
@@ -88,6 +115,10 @@ public final class StateManager {
         String saved = ctx.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_STATE, "");
         machine.restore(saved, System.currentTimeMillis(), Capabilities.slaStatus());
+        if (!c.smartEnabled && machine.getState() != State.MANUAL_PERSISTENT) {
+            machine.onEvent(Event.DISABLE, System.currentTimeMillis(), "smart_disabled", "boot",
+                    Capabilities.slaStatus(), c.minBoostSec * 1000L, c.maxTempBoostMin * 60_000L);
+        }
         applyCapabilities();
         Logger.log(ctx, "boot restore state=" + machine.getState());
     }
@@ -109,10 +140,14 @@ public final class StateManager {
     public String hookConfigJson() {
         Config c = config();
         State s = machine.getState();
-        boolean active = s == State.AUTO_TEMP || s == State.MANUAL_PERSISTENT;
+        boolean active = isBoostActive();
         try {
             org.json.JSONObject o = new org.json.JSONObject();
-            o.put("enabled", c.smartEnabled && c.lspEnabled && c.nativeSlaEnabled && active);
+            // Manual boost is independent of smartEnabled; AUTO_PENDING never modifies whitelists.
+            o.put("version", "1.0.1");
+            o.put("enabled", c.lspEnabled && c.nativeSlaEnabled && active);
+            o.put("boostActive", active);
+            o.put("smartEnabled", c.smartEnabled);
             o.put("lspEnabled", c.lspEnabled);
             o.put("doubleWifiEnabled", c.doubleWifiEnabled);
             o.put("doubleDataEnabled", c.doubleDataEnabled);

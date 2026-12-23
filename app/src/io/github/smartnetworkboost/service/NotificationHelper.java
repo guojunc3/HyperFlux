@@ -23,6 +23,8 @@ public final class NotificationHelper {
     public static final int ID_STATUS = 1001;
     public static final int ID_PROMPT = 1002;
     public static final int ID_FAULT = 1003;
+    public static final int ID_RECOVERY = 1004;
+    public static final String EXTRA_ORIGIN = "origin";
 
     public static void ensureChannels(Context ctx) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
@@ -45,6 +47,14 @@ public final class NotificationHelper {
         i.setAction(action);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         return PendingIntent.getService(ctx, req, i, flags);
+    }
+
+    private static PendingIntent startPi(Context ctx, String origin, int req) {
+        Intent i = new Intent(ctx, MonitorService.class);
+        i.setAction(MonitorService.ACTION_START);
+        i.putExtra(EXTRA_ORIGIN, origin);
+        return PendingIntent.getService(ctx, req, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     public static void showPrompt(Context ctx, String detail) {
@@ -97,5 +107,27 @@ public final class NotificationHelper {
                 .setAutoCancel(true);
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         nm.notify(ID_FAULT, b.build());
+    }
+
+    /** Explicit, user-tappable recovery entry when background monitoring is stopped or restricted. */
+    public static void showRecovery(Context ctx, String reason, String origin) {
+        ensureChannels(ctx);
+        Notification.Builder b = new Notification.Builder(ctx, CHANNEL_FAULT)
+                .setSmallIcon(R.drawable.ic_stat_boost)
+                .setContentTitle("智能监测未运行")
+                .setContentText(reason == null ? "点击恢复后台监测" : reason)
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(ctx, 23,
+                        new Intent(ctx, MainActivity.class),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+                .addAction(new Notification.Action.Builder(null, "恢复监测",
+                        startPi(ctx, origin == null ? "USER" : origin, 24)).build());
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.notify(ID_RECOVERY, b.build());
+    }
+
+    public static void cancelRecovery(Context ctx) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(ID_RECOVERY);
     }
 }

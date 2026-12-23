@@ -144,6 +144,7 @@ public final class CoreTest {
         engine.resetTimers(); engine.setLastTriggerMs(0);
         ok(sustained(engine, rc, rs.getState(), t + 1000) == Decision.NONE, "disabled mode");
 
+        v101Regressions();
         System.out.println("CORE_TEST_OK checks=" + checks);
     }
 
@@ -161,6 +162,24 @@ public final class CoreTest {
 
     private static Sample timed(Sample s, long nowMs) { s.timeMs = nowMs; return s; }
 
+    private static void ev(StateMachine sm, Event e) {
+        sm.onEvent(e, System.currentTimeMillis(), "test", "test", "UNKNOWN",
+                30_000L, 120L * 60 * 1000L);
+    }
+
+    private static Decision sustainedGlobal(RuleEngine re, Config c, Sample template, long startMs) {
+        Decision last = Decision.NONE;
+        for (int i = 0; i < 6; i++) {
+            long now = startMs + i * 1000L;
+            Sample s = sample(template.downBytesPerSec, template.upBytesPerSec, true);
+            s.uidDataAvailable = template.uidDataAvailable;
+            s.uidCoverageComplete = template.uidCoverageComplete;
+            s.uidRates.putAll(template.uidRates);
+            last = re.evaluate(c, StateMachine.State.SMART_STANDBY, timed(s, now), now).decision;
+        }
+        return last;
+    }
+
     private static Decision sustained(RuleEngine e, Config c, State st, long startMs) {
         Decision last = Decision.NONE;
         for (int i = 0; i < 6; i++) {
@@ -168,5 +187,101 @@ public final class CoreTest {
             last = e.evaluate(c, st, timed(sample(25L * 1024 * 1024, 0, true), now), now).decision;
         }
         return last;
+    }
+
+    // ---------- v1.0.1 regression checks (P0/P1 fixes) ----------
+    private static void v101Regressions() {
+        // R1: smartEnabled=false + MANUAL_PERSISTENT must still produce a valid hook config.
+        Config c = new Config();
+        c.smartEnabled = false;
+        c.app("com.example.dl").doubleWifi = true;
+        c.app("com.example.dl").doubleData = true;
+        c.clamp();
+        HookConfig hc = new HookConfig();
+        hc.enabled = true; // boostActive = AUTO_TEMP || MANUAL_PERSISTENT
+        hc.lspEnabled = c.lspEnabled;
+        hc.wifi = c.doubleWifiEnabled;
+        hc.data = c.doubleDataEnabled;
+        hc.wifiPackages = HookConfig.splitPackages(c.lspWifiPackages());
+        hc.dataPackages = HookConfig.splitPackages(c.lspDataPackages());
+        HookConfig parsed = HookConfig.parse(hc.toJson());
+        ok(parsed.lspEnabled == c.lspEnabled, "R1 lspEnabled mirrors config");
+        ok(parsed.enabled && parsed.wifi && parsed.data, "R1 manual boost independent of smartEnabled");
+
+        // R2: AUTO_TEMP vs MANUAL_PERSISTENT exit behavior does not interfere.
+        StateMachine sm = new StateMachine();
+        ev(sm, Event.ENABLE_SMART);
+        ev(sm, Event.TRIGGER);
+        ev(sm, Event.USER_ACCEPT);
+        ok(sm.getState() == State.AUTO_TEMP, "R2 entered AUTO_TEMP");
+        ev(sm, Event.MANUAL_ON);
+        ok(sm.getState() == State.MANUAL_PERSISTENT, "R2 manual overrides auto");
+        ev(sm, Event.AUTO_TIMEOUT);
+        ok(sm.getState() == State.MANUAL_PERSISTENT, "R2 auto timeout does not end manual");
+        ev(sm, Event.SPEED_LOW);
+        ok(sm.getState() == State.MANUAL_PERSISTENT, "R2 low speed does not end manual");
+        ev(sm, Event.MANUAL_OFF);
+        ok(sm.getState() == State.OFF || sm.getState() == State.SMART_STANDBY,
+                "R2 manual off returns standby");
+
+        // R3: empty category never falls back to all packages (A-E table).
+        String json = "{\"enabled\":true,\"doubleWifiEnabled\":true,\"doubleDataEnabled\":true,"
+                + "\"packages\":\"com.a,com.b,com.c,com.d\","
+                + "\"wifiPackages\":\"com.a,com.c\","
+                + "\"dataPackages\":\"com.b,com.c\"}";
+        HookConfig h = HookConfig.parse(json);
+        ok(h.wifiPackages.contains("com.a") && h.wifiPackages.contains("com.c")
+                && !h.wifiPackages.contains("com.b") && !h.wifiPackages.contains("com.d"),
+                "R3 A/B/C/D wifi category exact");
+        ok(h.dataPackages.contains("com.b") && h.dataPackages.contains("com.c")
+                && !h.dataPackages.contains("com.a") && !h.dataPackages.contains("com.d"),
+                "R3 A/B/C/D data category exact");
+        HookConfig empty = HookConfig.parse("{\"enabled\":true,\"doubleWifiEnabled\":true,"
+                + "\"doubleDataEnabled\":true,\"packages\":\"com.a\",\"wifiPackages\":\"\","
+                + "\"dataPackages\":\"\"}");
+        ok(empty.wifiPackages.isEmpty() && empty.dataPackages.isEmpty(), "R3 E empty stays empty");
+        HookConfig legacy = HookConfig.parse("{\"enabled\":true,\"packages\":\"com.a\"}");
+        ok(legacy.wifiPackages.contains("com.a") && legacy.dataPackages.contains("com.a"),
+                "R3 legacy config compatible");
+        ok(!HookConfig.validPackage("*") && !HookConfig.validPackage("10086")
+                && !HookConfig.validPackage("com.a;pm clear"), "R3 package sanitizer");
+
+        // R4 + R5: GLOBAL mode uses global stats; limited UID data never degrades it.
+        Config g = new Config();
+        g.scope = Config.Scope.GLOBAL;
+        g.smartEnabled = true;
+        g.triggerMode = Config.TriggerMode.AUTO;
+        RuleEngine re = new RuleEngine();
+        Sample s = sample(25L * 1024 * 1024, 0, true);
+        s.uidDataAvailable = false;
+        s.uidCoverageComplete = false;
+        ok(sustainedGlobal(re, g, s, 10_000L) == Decision.AUTO_ON,
+                "R4/R5 global trigger without UID data");
+        Sample s2 = sample(25L * 1024 * 1024, 0, true);
+        s2.uidRates.put(10123, new long[]{1L * 1024 * 1024, 0L}); // configured UID slower than global
+        s2.uidDataAvailable = true;
+        ok(sustainedGlobal(new RuleEngine(), g, s2, 100_000L) == Decision.AUTO_ON,
+                "R4 global dominated by global counter, not limited UID sum");
+
+        // R7: Hook HIT count from multiple target processes is readable & merged.
+        HookDiagnostics d = HookDiagnostics.parse("stage=LOAD;hookRegistered=2;hitCount=0");
+        d.merge("stage=HIT;targetProcess=com.xiaomi.NetworkBoost:slad;hookRegistered=3;hitCount=7;"
+                + "lastHitTime=123456;currentConfigVersion=v101;t=1");
+        d.merge("stage=HOOK;targetProcess=system_server;hookRegistered=1;hitCount=2");
+        ok(d.hooks == 3 && d.hits == 7 && d.lastHitTime == 123456L,
+                "R7 HIT count aggregated across processes");
+        ok("HIT".equals(d.stage) && d.loaded && "v101".equals(d.currentConfigVersion),
+                "R7 stage/version distinct from LOAD/HOOK");
+        ok("com.xiaomi.NetworkBoost:slad".equals(d.targetProcess), "R7 target process recorded");
+
+        // R10: corrupt config / missing fields / nested objects fall back safely.
+        Config bad = Config.fromJson("{not json at all");
+        ok(bad.triggerBytesPerSec == 20L * 1024 * 1024, "R10 corrupt config defaults");
+        Config partial = Config.fromJson("{\"triggerBytesPerSec\":123456}");
+        ok(partial.sampleIntervalMs == 1000, "R10 missing fields default");
+        HookConfig badHook = HookConfig.parse("{\"enabled\":true,\"full_config\":{\"a\":1,"
+                + "\"b\":\"x,y\"},\"wifiPackages\":\"com.a\",\"dataPackages\":\"\"}");
+        ok(badHook.enabled && badHook.wifiPackages.contains("com.a")
+                && badHook.dataPackages.isEmpty(), "R10 nested object skipped safely");
     }
 }

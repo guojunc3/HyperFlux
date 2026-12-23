@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Coordinated static palette (used below Android 12 or when dynamic color is off) -->
+    <color name="snb_accent">#FF3268F8</color>
+    <color name="snb_accent_soft">#FFE8F0FF</color>
+    <color name="snb_accent_text">#FFFFFFFF</color>
+    <color name="snb_bg">#FFF6F7F9</color>
+    <color name="snb_surface">#FFFFFFFF</color>
+    <color name="snb_surface_alt">#FFF0F2F5</color>
+    <color name="snb_border">#FFE3E6EC</color>
+    <color name="snb_text_primary">#FF1B1F26</color>
+    <color name="snb_text_secondary">#FF5F6672</color>
+    <color name="snb_ok">#FF21A65C</color>
+    <color name="snb_warn">#FFF09627</color>
+    <color name="snb_error">#FFE04848</color>
+    <color name="snb_neutral">#FF8A919E</color>
+</resources>

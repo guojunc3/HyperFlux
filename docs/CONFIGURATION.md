@@ -21,6 +21,10 @@
 
 开关：`smartEnabled`（默认 false）、`lspEnabled`、`nativeSlaEnabled`、`rootExtensionEnabled`（默认 false）、`doubleWifiEnabled`、`doubleDataEnabled`、`wifiThresholdEnabled`、`mobileThresholdEnabled`、`perAppThresholdEnabled`、`lowBatteryLimit`、`mobileDataWarning`、`quietHoursEnabled`、`autoRecommendEnabled`、`notifyEnabled`、`notifyVibrate`。
 
+主题：`themeMode`（`SYSTEM` / `LIGHT` / `DARK` / `DYNAMIC`，API<31 时 `DYNAMIC` 降级为 `SYSTEM`）。主题切换仅影响 `MainActivity` 配置上下文，不影响后台服务与业务状态。
+
+v1.0.1 Hook 配置三态分类：`wifiPackages` / `dataPackages` 缺失时按旧配置兼容回退 `packages`；字段存在但为空时保持为空（不串扰）；字段有值时仅注入该分类。同时提供 `enabled`（`AUTO_TEMP || MANUAL_PERSISTENT`）、`lspEnabled`、`doubleWifiEnabled`、`doubleDataEnabled`、`version`、`full_config`。
+
 每应用 `AppRule`：`allowTrigger`、`excludeMonitor`、`doubleWifi`、`doubleData`、`customThreshold` + `triggerBytesPerSec`、`customEndRule` + `endBytesPerSec`、`foregroundPriority`、`forceManual`。
 
 配置损坏时自动回退到 `config_json_last_good`；支持恢复默认、导出/导入 JSON。
